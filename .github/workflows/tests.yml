@@ -1,0 +1,46 @@
+# Her push ve pull request'te depoyu SIFIRDAN klonlayıp testleri çalıştırır.
+# Amaç: "bende çalışıyor ama depoda eksik dosya var" türü hataları
+# (ör. .gitignore yüzünden depoya girmeyen backend/data/brands.json) hemen yakalamak.
+name: Testler
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Bağımlılıklar
+        run: python -m pip install -r requirements.txt
+      - name: Gerekli veri dosyaları depoda mı?
+        run: |
+          for f in backend/data/brands.json backend/data/blacklist.txt backend/data/shared_hosting.txt \
+                   tests/fixtures/demo_page_features.json; do
+            test -f "$f" || { echo "EKSİK: $f"; exit 1; }
+          done
+      - name: Pytest
+        run: python -m pytest tests -q
+      - name: Yüklü modeller backend'de açılıyor mu?
+        run: |
+          python -c "
+          from backend.prediction import ModelManager
+          m = ModelManager('machine_learning/models')
+          print('modeller:', {k: v.model_name for k, v in m.models.items()}, 'hatalar:', m.errors)
+          "
+
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Firefox eklenti denetimi (web-ext lint)
+        run: npx --yes web-ext lint --source-dir extension --warnings-as-errors

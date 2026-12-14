@@ -1,0 +1,160 @@
+{
+  "_aciklama": "Marka taklidi tespiti icin marka adlari ve resmi kayitli alan adlari (eTLD+1). Bu liste yalnizca karsilastirma icin kullanilir; hicbir site bu listeye girdi diye otomatik guvenli sayilmaz. 'novabank' kurgusal demo markasidir (resmi demo adresi novabank.localhost).",
+  "brands": {
+    "paypal": [
+      "paypal.com",
+      "paypal.me"
+    ],
+    "apple": [
+      "apple.com",
+      "icloud.com"
+    ],
+    "icloud": [
+      "icloud.com",
+      "apple.com"
+    ],
+    "google": [
+      "google.com",
+      "google.com.tr",
+      "youtube.com",
+      "gmail.com"
+    ],
+    "gmail": [
+      "gmail.com",
+      "google.com"
+    ],
+    "microsoft": [
+      "microsoft.com",
+      "live.com",
+      "office.com",
+      "microsoftonline.com",
+      "outlook.com"
+    ],
+    "outlook": [
+      "outlook.com",
+      "live.com",
+      "office.com",
+      "microsoft.com"
+    ],
+    "office365": [
+      "office.com",
+      "microsoft.com",
+      "microsoftonline.com"
+    ],
+    "amazon": [
+      "amazon.com",
+      "amazon.com.tr",
+      "amazon.de",
+      "amazon.co.uk"
+    ],
+    "netflix": [
+      "netflix.com"
+    ],
+    "facebook": [
+      "facebook.com",
+      "fb.com",
+      "meta.com"
+    ],
+    "instagram": [
+      "instagram.com"
+    ],
+    "whatsapp": [
+      "whatsapp.com",
+      "whatsapp.net"
+    ],
+    "linkedin": [
+      "linkedin.com"
+    ],
+    "twitter": [
+      "twitter.com",
+      "x.com"
+    ],
+    "github": [
+      "github.com",
+      "github.io"
+    ],
+    "dropbox": [
+      "dropbox.com"
+    ],
+    "steam": [
+      "steampowered.com",
+      "steamcommunity.com"
+    ],
+    "binance": [
+      "binance.com"
+    ],
+    "coinbase": [
+      "coinbase.com"
+    ],
+    "metamask": [
+      "metamask.io"
+    ],
+    "dhl": [
+      "dhl.com",
+      "dhl.com.tr",
+      "dhl.de"
+    ],
+    "garanti": [
+      "garantibbva.com.tr",
+      "garanti.com.tr"
+    ],
+    "garantibbva": [
+      "garantibbva.com.tr"
+    ],
+    "akbank": [
+      "akbank.com"
+    ],
+    "ziraat": [
+      "ziraatbank.com.tr",
+      "ziraat.com.tr"
+    ],
+    "ziraatbank": [
+      "ziraatbank.com.tr"
+    ],
+    "isbank": [
+      "isbank.com.tr"
+    ],
+    "yapikredi": [
+      "yapikredi.com.tr"
+    ],
+    "halkbank": [
+      "halkbank.com.tr"
+    ],
+    "vakifbank": [
+      "vakifbank.com.tr"
+    ],
+    "qnb": [
+      "qnb.com.tr",
+      "qnbfinansbank.com"
+    ],
+    "denizbank": [
+      "denizbank.com"
+    ],
+    "turkcell": [
+      "turkcell.com.tr"
+    ],
+    "vodafone": [
+      "vodafone.com.tr",
+      "vodafone.com"
+    ],
+    "edevlet": [
+      "turkiye.gov.tr"
+    ],
+    "ptt": [
+      "ptt.gov.tr",
+      "pttavm.com"
+    ],
+    "trendyol": [
+      "trendyol.com"
+    ],
+    "hepsiburada": [
+      "hepsiburada.com"
+    ],
+    "sahibinden": [
+      "sahibinden.com"
+    ],
+    "novabank": [
+      "novabank.localhost"
+    ]
+  }
+}

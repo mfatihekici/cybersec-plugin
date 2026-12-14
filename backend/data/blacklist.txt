@@ -1,0 +1,8 @@
+# PhishGuard AI - yerel kara liste
+# Bu dosyadaki adresler KURGUSALDIR ve yalnızca demo/test içindir.
+# Gerçek feed'ler (PhishTank, OpenPhish) scripts/import_blacklist.py ile
+# backend/data/blacklist_feed.txt dosyasına aktarılır.
+
+domain:kara-liste-demo.localhost
+domain:novabank-hesap-dogrulama.localhost
+http://kampanya-hediye.localhost/odul/
