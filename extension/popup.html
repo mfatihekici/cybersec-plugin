@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>PhishGuard AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+  <header>
+    <img src="icons/icon-48.png" alt="">
+    <strong>PhishGuard AI</strong>
+    <span class="spacer"></span>
+    <button id="themeBtn" class="btn small" title="Tema değiştir">Tema</button>
+  </header>
+  <main id="content" class="stack">
+    <p class="muted">Yükleniyor…</p>
+  </main>
+  <footer>
+    <button id="rescanBtn" class="btn primary">Yeniden tara</button>
+    <span class="spacer"></span>
+    <button id="dashBtn" class="btn">Panel</button>
+    <button id="settingsBtn" class="btn">Ayarlar</button>
+  </footer>
+  <div class="status-line" style="padding:0 14px 10px" id="backendStatus"></div>
+  <script src="common.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

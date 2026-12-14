@@ -1,0 +1,30 @@
+# PhishGuard AI - Python bağımlılıkları
+# Kurulum:  python -m pip install -r requirements.txt
+#
+# ÖNEMLİ: scikit-learn, xgboost ve joblib sürümleri Colab'da modeli eğitirken
+# ve Windows'ta backend'i çalıştırırken AYNI olmalıdır; aksi halde .joblib
+# model dosyası yüklenemeyebilir. Bu yüzden bu üçü sabitlenmiştir.
+
+# --- Makine öğrenmesi (sabit sürüm) ---
+scikit-learn==1.9.1
+xgboost==3.4.1
+joblib==1.6.0
+
+# --- Veri ve görselleştirme ---
+numpy>=2.0,<3
+pandas>=2.2,<4
+matplotlib>=3.8,<4
+shap>=0.46,<1
+
+# --- URL analizi ---
+tldextract>=5.1,<6      # Public Suffix List (gömülü kopya, çevrimdışı)
+rapidfuzz>=3.6,<4       # Marka benzerliği (Levenshtein)
+
+# --- Backend ---
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+pydantic>=2.7,<3
+
+# --- Test ---
+pytest>=8,<10
+httpx>=0.27,<1          # FastAPI TestClient için

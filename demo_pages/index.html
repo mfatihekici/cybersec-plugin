@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>PhishGuard AI - Demo Senaryolari</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body><div class="wrap">
+<h1>PhishGuard AI demo senaryoları</h1>
+<p class="banner">Tüm sayfalar yerel, kurgusal ve işlevsizdir. Firefox <code>*.localhost</code> adlarını otomatik olarak 127.0.0.1'e çözer; ek ayar gerekmez. Sunucu: <code>python -m http.server 8080 --bind 127.0.0.1 --directory demo_pages</code></p>
+<ol>
+<li><a href="http://kutuphane.localhost:8080/normal.html">Normal site</a></li>
+<li><a href="http://kutuphane.localhost:8080/normal.html?kampanya=2026&ref=aHR0cHM6Ly9vcm5law&utm_source=bulten&utm_medium=eposta&utm_campaign=kis&session=a8f3c9e1b2d4f6a7c8e9d0b1a2c3d4e5f6&redir=%2F%2Fbaska%2Fsayfa%3Fx%3D1%26y%3D2">Uzun ve karmaşık URL</a></li>
+<li><a href="http://novabank.hesap-guvenlik-giris.localhost:8080/novabank-login.html">Şüpheli alt alan adı (marka alt alan adında)</a></li>
+<li><a href="http://127.0.0.1:8080/novabank-login.html">IP adresi içeren URL</a></li>
+<li><a href="http://n0vabank.localhost:8080/novabank-login.html">Markaya benzeyen alan adı (n0vabank)</a></li>
+<li><a href="http://novabank-dogrulama.localhost:8080/novabank-login.html">Şüpheli giriş formu + marka taklidi</a></li>
+<li><a href="http://kargo-takip.localhost:8080/external-form.html">Farklı alan adına gönderen form</a></li>
+<li><a href="http://hediye-kazan.localhost:8080/hidden-iframe.html">Görünmez iframe</a></li>
+<li><a href="http://kara-liste-demo.localhost:8080/normal.html">Kara listedeki test adresi</a></li>
+<li><a href="http://yeni-kampanya.localhost:8080/novabank-login.html">Kara listede OLMAYAN riskli adres</a></li>
+<li><a href="http://novabank.localhost:8080/legit-login.html">Yanlış pozitif kontrolü (resmi demo adresinde giriş formu)</a></li>
+<li><a href="http://kargo-gumruk-odeme.localhost:8080/kart-odeme.html">Parola yok, kart bilgisi isteyen sahte ödeme sayfası</a></li>
+</ol>
+<p>HTTPS kullanan riskli site, geçersiz API isteği ve çok sayıda istek senaryoları <code>tests/</code> ve <code>scripts/run_scenarios.py</code> ile API düzeyinde test edilir.</p>
+</div></body></html>

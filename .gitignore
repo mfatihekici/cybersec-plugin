@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Veri seti (54 MB, depoya konmaz; download_dataset.py ile indirilir)
+machine_learning/data/
+
+# Yerel veri tabanı ve içe aktarılan feed'ler
+backend/data/phishguard.db
+backend/data/blacklist_feed.txt
+
+# Node (yalnızca jsdom sözleşme testi)
+node_modules/
+tests/js/package-lock.json
+
+# Eklenti paketleri
+web-ext-artifacts/
+*.xpi
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Not: machine_learning/models/*.joblib depoya eklenebilir (birkaç MB) ki
+# ekip üyeleri yeniden eğitim yapmadan çalıştırabilsin. Büyük olursa
+# GitHub Release'e yükleyin.
+
+# Gercek dunya test setleri (feed kullanim kosullari: ticari olmayan)
+data/
+backend/data/tranco.csv
+backend/data/domain_age_cache.json

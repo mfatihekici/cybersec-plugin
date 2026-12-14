@@ -1,0 +1,32 @@
+[
+  {
+    "model": "CharNgram-LR (alan adı metni)",
+    "train_s": 18.4,
+    "set": "PhiUSIIL test",
+    "roc_auc": 0.8552805627972458,
+    "f1@0.5": 0.6754007562443415,
+    "fpr@0.5": 0.05005924170616114,
+    "recall@FPR1%": 0.4109613027490807,
+    "recall@FPR5%": 0.5550691647697426
+  },
+  {
+    "model": "DOMAIN özellikleri - LR",
+    "train_s": 0.3,
+    "set": "PhiUSIIL test",
+    "roc_auc": 0.6963806932617771,
+    "f1@0.5": 0.44165694282380397,
+    "fpr@0.5": 0.0954285150078989,
+    "recall@FPR1%": 0.22658028366310629,
+    "recall@FPR5%": 0.2890912274557871
+  },
+  {
+    "model": "DOMAIN özellikleri - XGBoost",
+    "train_s": 3.5,
+    "set": "PhiUSIIL test",
+    "roc_auc": 0.7234239244240005,
+    "f1@0.5": 0.547829470290701,
+    "fpr@0.5": 0.08101303317535545,
+    "recall@FPR1%": 0.18131675713535284,
+    "recall@FPR5%": 0.29075468394326737
+  }
+]

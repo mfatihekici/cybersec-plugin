@@ -1,0 +1,50 @@
+{
+  "n_rows": 235795,
+  "n_columns": 56,
+  "missing_values_total": 0,
+  "missing_by_column": {},
+  "duplicate_rows": 0,
+  "duplicate_urls": 425,
+  "class_counts": {
+    "legitimate": 134850,
+    "phishing": 100945
+  },
+  "artifact_check": {
+    "has_path_rate": {
+      "legitimate": 0.0,
+      "phishing": 0.2842
+    },
+    "has_query_rate": {
+      "legitimate": 0.0,
+      "phishing": 0.0608
+    },
+    "www_prefix_rate": {
+      "legitimate": 1.0,
+      "phishing": 0.4136
+    },
+    "https_rate": {
+      "legitimate": 1.0,
+      "phishing": 0.4874
+    },
+    "has_subdomain_rate": {
+      "legitimate": 0.0288,
+      "phishing": 0.5442
+    }
+  },
+  "sample_urls": {
+    "legitimate": [
+      "https://www.southbankmosaics.com",
+      "https://www.uni-mainz.de",
+      "https://www.voicefmradio.co.uk",
+      "https://www.sfnmjournal.com",
+      "https://www.rewildingargentina.org"
+    ],
+    "phishing": [
+      "http://www.teramill.com",
+      "http://www.f0519141.xsph.ru",
+      "http://www.shprakserf.gq",
+      "https://service-mitld.firebaseapp.com/",
+      "http://www.kuradox92.lima-city.de"
+    ]
+  }
+}

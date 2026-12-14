@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>PhishGuard AI - Riskli site engellendi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="warning">
+  <div class="warn-box stack">
+    <div class="row"><img src="icons/icon-48.png" alt="" width="40" height="40"><strong>PhishGuard AI</strong></div>
+    <h1 id="headline">Bu site engellendi</h1>
+    <p>Gitmek istediğiniz adres: <span class="domain" id="domain"></span></p>
+    <p id="scoreLine"></p>
+    <div>
+      <h3 style="color:#fff">Neden riskli bulundu?</h3>
+      <ul class="list" id="reasons"></ul>
+    </div>
+    <details>
+      <summary>Makine öğrenmesi açıklaması</summary>
+      <ul class="list" id="mlReasons"></ul>
+    </details>
+    <p class="muted small" id="note"></p>
+    <div class="row wrap">
+      <button class="btn primary" id="backBtn">Güvenli sayfaya dön</button>
+      <span class="spacer"></span>
+      <button class="btn" id="proceedBtn">Riski anlıyorum, yine de devam et</button>
+    </div>
+    <p class="muted small">Bu karar otomatik bir analizdir ve hatalı olabilir. Siteye güveniyorsanız Ayarlar &gt; Güvenilir siteler listesine ekleyebilirsiniz. Asla bu sayfadan sonra parola veya kart bilgisi girmeyin, emin değilseniz kurumun resmi adresini kendiniz yazın.</p>
+  </div>
+  <script src="common.js"></script>
+  <script src="warning.js"></script>
+</body>
+</html>

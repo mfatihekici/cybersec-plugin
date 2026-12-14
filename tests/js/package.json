@@ -1,0 +1,6 @@
+{
+  "name": "phishguard-content-harness",
+  "private": true,
+  "description": "content.js sözleşme testi için jsdom (yalnızca geliştirme)",
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

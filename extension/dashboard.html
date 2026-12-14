@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>PhishGuard AI - Güvenlik paneli</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page stack">
+    <div class="row wrap"><img src="icons/icon-48.png" alt="" width="32" height="32">
+      <h1 style="margin:0">Güvenlik paneli</h1><span class="spacer"></span>
+      <a href="settings.html">Ayarlar</a>
+      <button class="btn" id="refreshBtn">Yenile</button>
+      <button class="btn danger" id="clearBtn">Geçmişi temizle</button>
+    </div>
+    <div id="errorBox" class="notice error" hidden></div>
+
+    <div class="grid k4" id="kpis"></div>
+
+    <div class="grid k2">
+      <div class="card"><h2>Günlük tespitler (son 14 gün)</h2><div id="dailyChart"></div>
+        <div class="row wrap small muted" id="dailyLegend"></div></div>
+      <div class="card"><h2>Risk seviyesi dağılımı</h2><div id="levelChart"></div></div>
+    </div>
+    <div class="grid k2">
+      <div class="card"><h2>En sık karşılaşılan risk faktörleri</h2><div id="factorChart"></div></div>
+      <div class="card"><h2>Model bilgisi</h2><div id="modelInfo" class="small"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Analiz geçmişi</h2>
+      <p class="muted small">Gizlilik: yalnızca alan adı saklanır; tam URL, yol, sorgu parametreleri ve sayfa içeriği kaydedilmez.</p>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Zaman</th><th>Alan adı</th><th>Puan</th><th>Seviye</th><th>Aşama</th><th>Durum</th><th>Faktörler</th><th>Süre</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <script src="common.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

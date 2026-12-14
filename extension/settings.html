@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>PhishGuard AI - Ayarlar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page stack">
+    <div class="row"><img src="icons/icon-48.png" alt="" width="32" height="32"><h1 style="margin:0">Koruma ayarları</h1>
+      <span class="spacer"></span><a href="dashboard.html">Güvenlik paneli →</a></div>
+
+    <div id="setupBox" class="notice error" hidden>
+      <strong>Site erişim izni gerekli.</strong> Firefox Manifest V3'te site izinleri kurulumda otomatik verilmeyebilir.
+      Eklentinin sayfaları analiz edebilmesi için izin verin.
+      <div style="margin-top:8px"><button class="btn primary" id="grantBtn">İzin ver</button></div>
+    </div>
+
+    <div id="backendBox" class="notice"></div>
+
+    <div class="grid k2">
+      <div class="card">
+        <h2>Koruma</h2>
+        <label class="switch"><span>Korumayı etkinleştir</span><input type="checkbox" id="protection_enabled"></label>
+        <label class="switch"><span>Yüksek riskli sitelerde otomatik engelle</span><input type="checkbox" id="auto_block"></label>
+        <label class="switch"><span>Engelleme seviyesi</span>
+          <select id="block_level" style="width:auto">
+            <option value="high">Yüksek ve kritik</option>
+            <option value="critical">Yalnızca kritik</option>
+          </select></label>
+        <label class="switch"><span>Şüpheli sitelerde uyarı bandı göster</span><input type="checkbox" id="warn_on_suspicious"></label>
+        <label class="switch"><span>Sayfa içeriğini (HTML) analiz et</span><input type="checkbox" id="analyze_pages"></label>
+        <label class="switch"><span>Analiz geçmişini kaydet</span><input type="checkbox" id="history_enabled"></label>
+        <label class="switch"><span>Kesin kanıt yoksa yalnızca parola/kart/kimlik isteyen sayfalarda uyar (önerilen)</span><input type="checkbox" id="warn_only_on_sensitive_pages"></label>
+      </div>
+      <div class="card">
+        <h2>Alan adı yaşı (isteğe bağlı)</h2>
+        <label class="switch"><span>Yeni kaydedilmiş alan adlarını kontrol et</span><input type="checkbox" id="domain_age_lookup"></label>
+        <p class="muted small">Açıkken, <strong>yalnızca parola/kart/kimlik isteyen ve popüler olmayan</strong> sitelerde,
+          sitenin kayıtlı alan adı (ör. <code>ornek.com</code>; yol ve sorgu asla) <code>rdap.org</code> üzerinden kayıt
+          otoritesine sorulur. Bu, o alan adlarının üçüncü bir tarafa iletilmesi demektir. Sitenin kendisine bağlanılmaz.
+          Sonuçlar 7 gün önbelleklenir. Varsayılan: kapalı.</p>
+      </div>
+      <div class="card">
+        <h2>Güvenilir siteler</h2>
+        <p class="muted small">Her satıra bir alan adı yazın (ör. <code>ornek.edu.tr</code>). Bu alan adları ve alt alan adları analizde düşük risk olarak işaretlenir.</p>
+        <textarea id="allowlist" spellcheck="false"></textarea>
+      </div>
+      <div class="card">
+        <h2>Görünüm ve bağlantı</h2>
+        <label class="switch"><span>Tema</span>
+          <select id="theme" style="width:auto">
+            <option value="auto">Sistem</option><option value="light">Açık</option><option value="dark">Koyu</option>
+          </select></label>
+        <label class="switch"><span>Backend adresi</span></label>
+        <input type="text" id="apiBase" spellcheck="false">
+        <p class="muted small">Yalnızca yerel adresler kabul edilir (127.0.0.1 veya localhost).</p>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn primary" id="saveBtn">Kaydet</button>
+      <span id="saveMsg" class="muted"></span>
+    </div>
+  </div>
+  <script src="common.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
