@@ -18,6 +18,7 @@ tests/js/package-lock.json
 
 # Eklenti paketleri
 web-ext-artifacts/
+extension_chromium/
 *.xpi
 
 # Editör / işletim sistemi

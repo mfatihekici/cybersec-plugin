@@ -13,6 +13,7 @@
 (() => {
   "use strict";
   if (window.top !== window) return; // yalnızca üst çerçeve
+  const EXT = globalThis.browser || globalThis.chrome;
 
   const SOCIAL = ["facebook.com", "twitter.com", "x.com", "instagram.com", "linkedin.com",
     "youtube.com", "tiktok.com", "t.me", "wa.me"];
@@ -229,15 +230,19 @@
   async function analyze() {
     try {
       const page = collect();
-      const resp = await browser.runtime.sendMessage({ type: "page_features", url: location.href, page });
+      const resp = await EXT.runtime.sendMessage({ type: "page_features", url: location.href, page });
       if (resp && resp.banner) showBanner(resp.banner);
     } catch (_) {
       /* arka plan betiği yanıt vermedi; popup durumu gösterir */
     }
   }
 
-  browser.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === "collect") { analyze(); return Promise.resolve({ ok: true }); }
+  EXT.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg && msg.type === "collect") {
+      analyze();
+      sendResponse({ ok: true });
+      return false;
+    }
     return undefined;
   });
 

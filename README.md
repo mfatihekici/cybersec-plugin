@@ -95,6 +95,15 @@ python -m machine_learning.train
 
 Geçici eklentiler Firefox kapanınca kaldırılır; her oturumda 2. adımı tekrarlayın. Kod değişikliğinden sonra about:debugging'de **Yeniden yükle**'ye basın.
 
+### Brave / Chrome / Edge (Chromium MV3)
+
+```bat
+.venv\Scripts\python.exe -m scripts.build_chromium_extension
+```
+1. Tarayıcıda `brave://extensions` (veya `chrome://extensions`) adresini açın ve sağ üstten **Geliştirici modu**nu etkinleştirin.
+2. **Paketlenmemiş öğe yükle** → oluşturulan `extension_chromium/` klasörünü seçin.
+3. Chromium MV3 engelleyici `webRequestBlocking` desteklemediğinden yüksek riskli sitelerde engelleme, sekmenin anında uyarı sayfasına yönlendirilmesiyle yapılır. `extension/` içinde kod değişikliği yapıldığında yukarıdaki betiği yeniden çalıştırın.
+
 ## Demo
 
 ```bat

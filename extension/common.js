@@ -5,6 +5,8 @@
  */
 "use strict";
 
+const EXT = globalThis.browser || globalThis.chrome;
+
 const PG = {
   DEFAULT_API: "http://127.0.0.1:8000",
   URL_TIMEOUT_MS: 1500,   // URL analizi gezinmeyi bekletir; kısa tutulur
@@ -32,7 +34,7 @@ const PG = {
 
   /** storage.local'dan değer okur (varsayılanla). */
   async getLocal(key, fallback) {
-    const r = await browser.storage.local.get(key);
+    const r = await EXT.storage.local.get(key);
     return r[key] === undefined ? fallback : r[key];
   },
 

@@ -145,7 +145,7 @@ function render(st) {
 }
 
 async function refreshBackendStatus() {
-  const res = await browser.runtime.sendMessage({ type: "health" });
+  const res = await EXT.runtime.sendMessage({ type: "health" });
   const el = $("backendStatus");
   el.replaceChildren();
   if (res && res.ok) {
@@ -160,8 +160,8 @@ async function refreshBackendStatus() {
 
 async function load() {
   await PG.applyTheme();
-  [currentTab] = await browser.tabs.query({ active: true, currentWindow: true });
-  const st = currentTab ? await browser.runtime.sendMessage({ type: "get_state", tabId: currentTab.id }) : null;
+  [currentTab] = await EXT.tabs.query({ active: true, currentWindow: true });
+  const st = currentTab ? await EXT.runtime.sendMessage({ type: "get_state", tabId: currentTab.id }) : null;
   render(st);
   refreshBackendStatus();
 }
@@ -170,20 +170,20 @@ $("rescanBtn").addEventListener("click", async () => {
   if (!currentTab) return;
   $("rescanBtn").disabled = true;
   render({ status: "pending" });
-  const st = await browser.runtime.sendMessage({ type: "rescan", tabId: currentTab.id });
+  const st = await EXT.runtime.sendMessage({ type: "rescan", tabId: currentTab.id });
   // Sayfa analizi birkaç yüz ms sonra tamamlanır; güncel durumu tekrar oku
   setTimeout(async () => {
-    render(await browser.runtime.sendMessage({ type: "get_state", tabId: currentTab.id }) || st);
+    render(await EXT.runtime.sendMessage({ type: "get_state", tabId: currentTab.id }) || st);
     $("rescanBtn").disabled = false;
   }, 900);
   refreshBackendStatus();
 });
-$("dashBtn").addEventListener("click", () => { browser.tabs.create({ url: "dashboard.html" }); window.close(); });
-$("settingsBtn").addEventListener("click", () => { browser.runtime.openOptionsPage(); window.close(); });
+$("dashBtn").addEventListener("click", () => { EXT.tabs.create({ url: EXT.runtime.getURL("dashboard.html") }); window.close(); });
+$("settingsBtn").addEventListener("click", () => { EXT.runtime.openOptionsPage(); window.close(); });
 $("themeBtn").addEventListener("click", async () => {
   const order = ["auto", "light", "dark"];
   const cur = await PG.getLocal("theme", "auto");
-  await browser.storage.local.set({ theme: order[(order.indexOf(cur) + 1) % order.length] });
+  await EXT.storage.local.set({ theme: order[(order.indexOf(cur) + 1) % order.length] });
   PG.applyTheme();
 });
 

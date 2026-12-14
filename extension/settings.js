@@ -28,7 +28,7 @@ function isLocalApi(u) {
 }
 
 async function checkPermissions() {
-  const ok = await browser.permissions.contains(ORIGINS);
+  const ok = await EXT.permissions.contains(ORIGINS);
   $("setupBox").hidden = ok;
 }
 
@@ -40,7 +40,7 @@ async function load() {
   const box = $("backendBox");
   try {
     const s = await PG.api("/settings");
-    await browser.storage.local.set({ settingsCache: s });
+    await EXT.storage.local.set({ settingsCache: s });
     fill(s);
     box.className = "notice info";
     box.textContent = "Backend bağlı. Ayarlar backend veri tabanında saklanır.";
@@ -53,12 +53,12 @@ async function load() {
 
 $("grantBtn").addEventListener("click", async () => {
   // permissions.request yalnızca kullanıcı etkileşimiyle çağrılabilir
-  await browser.permissions.request(ORIGINS);
+  await EXT.permissions.request(ORIGINS);
   checkPermissions();
 });
 
 $("theme").addEventListener("change", async () => {
-  await browser.storage.local.set({ theme: $("theme").value });
+  await EXT.storage.local.set({ theme: $("theme").value });
   PG.applyTheme();
 });
 
@@ -69,11 +69,11 @@ $("saveBtn").addEventListener("click", async () => {
     msg.textContent = "Backend adresi yalnızca http://127.0.0.1 veya http://localhost olabilir.";
     return;
   }
-  await browser.storage.local.set({ apiBase: api });
+  await EXT.storage.local.set({ apiBase: api });
   try {
     const saved = await PG.api("/settings", { method: "PUT", body: readForm() });
-    await browser.storage.local.set({ settingsCache: saved });
-    await browser.runtime.sendMessage({ type: "settings_updated" });
+    await EXT.storage.local.set({ settingsCache: saved });
+    await EXT.runtime.sendMessage({ type: "settings_updated" });
     fill(saved);
     msg.textContent = "Kaydedildi ✓";
   } catch (e) {

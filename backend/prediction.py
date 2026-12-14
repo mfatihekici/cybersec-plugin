@@ -11,12 +11,15 @@ işaretlenir ve karar kural + kara liste ile verilir (yanıtta açıkça belirti
 
 from __future__ import annotations
 
+import json
 import logging
+import struct
 import threading
 from pathlib import Path
 from typing import Dict, Optional
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from backend.explainability import ShapExplainer
@@ -25,6 +28,74 @@ from backend.feature_extractor import extract_url_features
 MAX_REAL_WORLD_FLAG_RATE = 0.10   # meşru gerçek adreslerin en fazla %10'u "yüksek" olabilir
 
 log = logging.getLogger("phishguard.prediction")
+
+_XGB_LOAD_LOCK = threading.Lock()
+_LOCAL_XGB_RNG_STATE: Optional[bytes] = None
+_UBJ_INT_FMTS = {ord("i"): (1, ">b"), ord("U"): (1, ">B"), ord("I"): (2, ">h"),
+                 ord("l"): (4, ">i"), ord("L"): (8, ">q")}
+
+
+def _get_local_xgb_rng_state() -> bytes:
+    """Mevcut işletim sisteminin C++ STL biçiminde geçerli bir XGBoost rng_state üretir."""
+    global _LOCAL_XGB_RNG_STATE
+    if _LOCAL_XGB_RNG_STATE is None:
+        import xgboost as xgb
+        dm = xgb.DMatrix(np.zeros((1, 1), dtype=np.float32), label=np.zeros(1, dtype=np.float32))
+        cfg = json.loads(xgb.train({}, dm, num_boost_round=0).save_config())
+        _LOCAL_XGB_RNG_STATE = cfg["learner"]["generic_param"]["rng_state"].encode("utf-8")
+    return _LOCAL_XGB_RNG_STATE
+
+
+def _patch_ubjson_rng_state(buf: bytearray) -> Optional[bytearray]:
+    """Linux (Colab/GCC) <-> Windows (MSVC) arasında uyumsuz XGBoost rng_state alanını düzeltir."""
+    marker = b"rng_stateS"
+    pos = buf.find(marker)
+    if pos < 0:
+        return None
+    len_pos = pos + len(marker)
+    if len_pos >= len(buf) or buf[len_pos] not in _UBJ_INT_FMTS:
+        return None
+    nbytes, fmt = _UBJ_INT_FMTS[buf[len_pos]]
+    str_start = len_pos + 1 + nbytes
+    str_len = struct.unpack(fmt, buf[len_pos + 1:str_start])[0]
+    local_rng = _get_local_xgb_rng_state()
+    return bytearray(buf[:len_pos] + b"L" + struct.pack(">q", len(local_rng)) + local_rng + buf[str_start + str_len:])
+
+
+def _load_joblib(path: Path):
+    """
+    Modeli yükler. Colab (Linux/GCC) üzerinde XGBoost 3.4+ ile kaydedilen joblib
+    paketlerindeki C++ mt19937 rng_state alanı Windows (MSVC) üzerinde
+    'input stream corrupted' hatası verebilir; tahmin için kullanılmayan bu alan
+    gerekirse yerel platform biçimiyle değiştirilerek güvenli şekilde yüklenir.
+    """
+    try:
+        return joblib.load(path)
+    except Exception as exc:
+        if "input stream corrupted" not in str(exc):
+            raise
+        import xgboost as xgb
+        with _XGB_LOAD_LOCK:
+            orig_setstate = xgb.Booster.__setstate__
+
+            def _compat_setstate(self, state):
+                try:
+                    return orig_setstate(self, state)
+                except Exception as inner:
+                    handle = state.get("handle") if isinstance(state, dict) else None
+                    if "input stream corrupted" in str(inner) and isinstance(handle, (bytes, bytearray)):
+                        patched = _patch_ubjson_rng_state(bytearray(handle))
+                        if patched is not None:
+                            return orig_setstate(self, {**state, "handle": patched})
+                    raise
+
+            xgb.Booster.__setstate__ = _compat_setstate
+            try:
+                bundle = joblib.load(path)
+                log.info("Model çapraz-işletim-sistemi XGBoost uyumluluk katmanıyla yüklendi: %s", path.name)
+                return bundle
+            finally:
+                xgb.Booster.__setstate__ = orig_setstate
 
 
 class LoadedModel:
@@ -101,7 +172,7 @@ class ModelManager:
                 self.errors[stage] = f"Model dosyası yok: {path.name} (önce eğitimi çalıştırın)"
                 continue
             try:
-                bundle = joblib.load(path)
+                bundle = _load_joblib(path)
                 if "feature_groups" not in bundle:
                     self.errors[stage] = ("Model reddedildi: eski sürümle (artefakt kontrolü olmadan) "
                                           "eğitilmiş. Güncel kodla yeniden eğitin.")
