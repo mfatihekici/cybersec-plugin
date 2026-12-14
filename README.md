@@ -125,11 +125,11 @@ collect_feeds.bat
 ```
 Bu yalnızca OpenPhish ve phishunt'ın URL listelerini (düz metin) indirir; sitelere bağlanmaz. Otomatik çalıştırmak için Windows **Görev Zamanlayıcı** > Temel Görev Oluştur > Günlük, her 12 saatte bir tekrarla > Program: `collect_feeds.bat` (Başlangıç klasörü: proje klasörü). Durum: `python -m scripts.collect_feeds --stats`
 
-**2. Popülerlik listesini indirin (bir kez):**
+**2. Popülerlik listesi:** `backend/data/tranco.csv` depoda hazır gelir (indirme tarihi `tranco_meta.json`'da). Güncellemek isterseniz:
 ```bat
 python -m scripts.download_tranco
 ```
-Backend'i yeniden başlatın. Popüler alan adlarında yalnızca URL modelinin puanı indirilir; paylaşımlı barındırma servislerinde (`backend/data/shared_hosting.txt`) indirim uygulanmaz.
+ve backend'i yeniden başlatın. Güncellenen listeyi depoya gönderirseniz ekipteki herkes aynı listeyi kullanır. Popüler alan adlarında yalnızca URL modelinin puanı indirilir; paylaşımlı barındırma servislerinde (`backend/data/shared_hosting.txt`) indirim uygulanmaz.
 
 **3. Meşru gerçek dünya setini oluşturun (bir kez, ~10 dk):**
 ```bat

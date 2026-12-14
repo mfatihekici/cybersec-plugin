@@ -34,6 +34,4 @@ Thumbs.db
 # Bastaki '/' onemli: yalnizca KOKTEKI data/ klasoru. ('data/' yazilirsa
 # backend/data/ de dislanir ve backend calismaz.)
 /data/
-backend/data/tranco.csv
-backend/data/tranco_meta.json
 backend/data/domain_age_cache.json
