@@ -19,6 +19,7 @@ scripts/import_blacklist.py ile içe aktarabilirsiniz.
 from __future__ import annotations
 
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, Set, Tuple
@@ -34,13 +35,52 @@ class BlacklistMatch:
 
 
 class Blacklist:
-    def __init__(self, files: Iterable[Path]):
+    RELOAD_CHECK_S = 5.0   # dosyalar en fazla 5 sn'de bir kontrol edilir
+
+    def __init__(self, files: Iterable[Path], user_file: Optional[Path] = None):
         self.files = [Path(f) for f in files]
+        self.user_file = Path(user_file) if user_file else None
+        if self.user_file and self.user_file not in self.files:
+            self.files.append(self.user_file)
         self._lock = threading.Lock()
+        self._mtimes: dict = {}
+        self._last_check = 0.0
         self.domain_rules: dict = {}             # host -> kaynak (alt alan adları dahil)
         self.host_rules: dict = {}               # host -> kaynak (yalnızca host)
         self.url_rules: dict = {}                # host -> [(yol_öneki, kaynak)]
         self.reload()
+
+    def _current_mtimes(self) -> dict:
+        return {str(f): (f.stat().st_mtime if f.exists() else None) for f in self.files}
+
+    def maybe_reload(self) -> None:
+        """
+        Dosyalar değiştiyse (ör. collect_feeds yeni feed yazdı) backend'i yeniden
+        başlatmadan listeyi yeniler. Her istekte değil, en fazla 5 sn'de bir bakılır.
+        """
+        now = time.monotonic()
+        if now - self._last_check < self.RELOAD_CHECK_S:
+            return
+        self._last_check = now
+        if self._current_mtimes() != self._mtimes:
+            self.reload()
+
+    def add_user_entry(self, host: str) -> bool:
+        """Kullanıcının 'phishing olarak bildir' dediği host'u kullanıcı kara listesine ekler."""
+        host = (host or "").strip().lower().strip(".")
+        if not host or not self.user_file:
+            return False
+        with self._lock:
+            if host in self.host_rules:
+                return False
+            self.user_file.parent.mkdir(parents=True, exist_ok=True)
+            new_file = not self.user_file.exists()
+            with open(self.user_file, "a", encoding="utf-8") as f:
+                if new_file:
+                    f.write("# Kullanıcının PhishGuard AI üzerinden bildirdiği adresler\n")
+                f.write(host + "\n")
+        self.reload()
+        return True
 
     def reload(self) -> int:
         domain_rules, host_rules, url_rules = {}, {}, {}
@@ -71,6 +111,7 @@ class Blacklist:
                 host_rules[line.lower().strip(".")] = src
         with self._lock:
             self.domain_rules, self.host_rules, self.url_rules = domain_rules, host_rules, url_rules
+        self._mtimes = self._current_mtimes()
         return self.size
 
     @property
@@ -78,6 +119,7 @@ class Blacklist:
         return len(self.domain_rules) + len(self.host_rules) + sum(len(v) for v in self.url_rules.values())
 
     def check(self, url: str) -> BlacklistMatch:
+        self.maybe_reload()
         try:
             p = parse_url(url)
         except URLParseError:

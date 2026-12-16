@@ -26,7 +26,9 @@ function renderKpis(s) {
     kpi("Yüksek riskli", s.by_level.high, PG.LEVELS.high.color),
     kpi("Kritik riskli", s.by_level.critical, PG.LEVELS.critical.color),
     kpi("Engellenen", s.blocked),
-    kpi("Ortalama analiz süresi", s.avg_duration_ms + " ms")
+    kpi("Ortalama analiz süresi", s.avg_duration_ms + " ms"),
+    kpi("Yanlış alarm bildirimi", (s.feedback && s.feedback.false_positive) || 0),
+    kpi("Phishing bildirimi", (s.feedback && s.feedback.phishing) || 0)
   );
 }
 
@@ -74,11 +76,28 @@ function barRows(container, rows, colorFn) {
   ])) : [PG.el("p", { class: "muted", text: "Henüz veri yok." })]));
 }
 
+let historyItems = [];
+
+function filteredItems() {
+  const q = $("searchBox").value.trim().toLowerCase();
+  const lv = $("levelFilter").value;
+  const ac = $("actionFilter").value;
+  return historyItems.filter((it) =>
+    (!q || it.host.toLowerCase().includes(q) || it.domain.toLowerCase().includes(q)) &&
+    (!lv || it.risk_level === lv) &&
+    (!ac || it.action === ac));
+}
+
 function renderHistory(h) {
+  if (h) historyItems = h.items;
+  const items = filteredItems();
+  $("historyCount").textContent = `${items.length} / ${historyItems.length} kayıt`;
+  h = { items };
   const body = $("historyBody");
   body.replaceChildren();
   if (!h.items.length) {
-    body.append(PG.el("tr", {}, [PG.el("td", { colspan: 8, class: "muted", text: "Geçmiş boş." })]));
+    body.append(PG.el("tr", {}, [PG.el("td", { colspan: 8, class: "muted",
+      text: historyItems.length ? "Filtreye uyan kayıt yok." : "Geçmiş boş." })]));
     return;
   }
   h.items.forEach((it) => body.append(PG.el("tr", {}, [
@@ -120,7 +139,7 @@ async function load() {
   $("errorBox").hidden = true;
   try {
     const [stats, hist, info] = await Promise.all([
-      PG.api("/statistics"), PG.api("/history?limit=100"), PG.api("/model/info")]);
+      PG.api("/statistics"), PG.api("/history?limit=500"), PG.api("/model/info")]);
     renderKpis(stats);
     renderDaily(stats.daily);
     barRows($("levelChart"), LEVEL_ORDER.map((lv) => ({ label: PG.LEVELS[lv].label, value: stats.by_level[lv], lv })),
@@ -150,5 +169,29 @@ $("clearBtn").addEventListener("click", async () => {
 });
 function alertBox(e) { $("errorBox").hidden = false; $("errorBox").textContent = "İşlem başarısız: " + e.message; }
 $("refreshBtn").addEventListener("click", load);
+["searchBox", "levelFilter", "actionFilter"].forEach((id) =>
+  $(id).addEventListener(id === "searchBox" ? "input" : "change", () => renderHistory()));
+
+/** Filtrelenmiş geçmişi CSV olarak indirir (rapor tabloları için). */
+function csvCell(v) {
+  const s = v === null || v === undefined ? "" : String(v);
+  // Excel formül enjeksiyonunu önle (=, +, -, @ ile başlayan hücreler)
+  const safe = /^[=+\-@]/.test(s) ? "'" + s : s;
+  return /[";\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+}
+$("csvBtn").addEventListener("click", () => {
+  const cols = ["created_at", "host", "domain", "risk_score", "risk_level", "stage", "action", "factors", "duration_ms", "model_name"];
+  const rows = filteredItems().map((it) => cols.map((c) =>
+    csvCell(c === "factors" ? it.factors.map((f) => f.title).join(" | ") : it[c])).join(";"));
+  // Türkçe Excel için ';' ayırıcı ve UTF-8 BOM
+  const blob = new Blob(["\ufeff" + [cols.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `phishguard_gecmis_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 
 load();

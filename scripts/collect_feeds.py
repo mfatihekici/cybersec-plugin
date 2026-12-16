@@ -14,6 +14,11 @@ Kullanım (proje kökünden; 3-4 gün boyunca günde 2 kez çalıştırın):
     python -m scripts.collect_feeds --stats      # yalnızca özet
 
 Windows'ta otomatik çalıştırma (her 12 saatte bir) için README > "Feed toplama".
+
+Ayrıca son 7 günün adresleri backend kara listesine (blacklist_feed.txt) aktarılır;
+istemiyorsanız --no-blacklist. Not: scripts.check_urls bu adreslerde artık
+"kara liste" sonucu verir; modelin başarısını ölçmek için evaluate_realworld
+kullanın (kendi zamansal kara listesini kurar, backend listesini kullanmaz).
 """
 
 from __future__ import annotations
@@ -64,6 +69,8 @@ def stats(rows: dict) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--no-blacklist", action="store_true",
+                    help="Toplanan adresleri backend kara listesine aktarma")
     args = ap.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     rows = load_existing()
@@ -88,6 +95,17 @@ def main() -> int:
         w.writeheader()
         w.writerows(sorted(rows.values(), key=lambda r: r["first_seen"]))
     print(f"[tamam] {added:,} yeni URL eklendi -> {OUT}")
+    if not args.no_blacklist:
+        # Son 7 günde görülen adresler canlı kara listeye aktarılır (eski kampanyalar
+        # genellikle kapanmış olur; liste gereksiz büyümez).
+        from datetime import timedelta
+        from scripts.import_blacklist import to_entries, write_feed
+        since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
+        recent = [r["url"] for r in rows.values() if r["first_seen"] >= since]
+        entries, _ = to_entries(recent)
+        write_feed(entries, f"collect_feeds (son 7 gün, {now})")
+        print(f"[kara liste] {len(entries):,} kayıt -> backend/data/blacklist_feed.txt "
+              "(çalışan backend ~5 sn içinde otomatik yükler)")
     stats(rows)
     return 0
 

@@ -105,6 +105,41 @@ const PG = {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   },
 
+  /** 0-100 puan için dairesel gösterge (SVG). Yalnızca sayfalarda kullanılır. */
+  gauge(score, level) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("class", "gauge");
+    const color = PG.levelInfo(level).color;
+    const r = 40, c = 2 * Math.PI * r;
+    const mk = (stroke) => {
+      const e = document.createElementNS(NS, "circle");
+      for (const [k, v] of Object.entries({ cx: 50, cy: 50, r, fill: "none", stroke, "stroke-width": 10 })) e.setAttribute(k, v);
+      return e;
+    };
+    const bg = mk("var(--border)");
+    const fg = mk(color);
+    fg.setAttribute("stroke-linecap", "round");
+    const frac = score === null ? 0 : Math.max(0, Math.min(100, score)) / 100;
+    fg.setAttribute("stroke-dasharray", `${c * frac} ${c}`);
+    fg.setAttribute("transform", "rotate(-90 50 50)");
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", 50); t.setAttribute("y", 56); t.setAttribute("text-anchor", "middle");
+    t.setAttribute("style", "font-size:24px;font-weight:700;fill:var(--text)");
+    t.textContent = score === null ? "?" : String(Math.round(score));
+    svg.append(bg, fg, t);
+    return svg;
+  },
+
+  findingItem(f) {
+    return PG.el("li", {}, [
+      PG.el("span", { class: "sev sev-" + f.severity, text: f.severity.toUpperCase() }),
+      PG.el("span", { class: "finding-title", text: f.title }),
+      f.detail ? PG.el("div", { class: "muted small", text: f.detail }) : null
+    ]);
+  },
+
   levelInfo(level) {
     return PG.LEVELS[level] || PG.LEVELS.unknown;
   },

@@ -217,3 +217,20 @@ class SettingsModel(BaseModel):
             if d and len(d) <= _HOST_MAX and d not in cleaned:
                 cleaned.append(d)
         return cleaned
+
+
+class FeedbackIn(BaseModel):
+    """
+    Kullanıcı geri bildirimi. Yalnızca adres ve tür alınır; serbest metin yoktur
+    (kişisel veri girilmesin diye). Geçmişte yalnızca host/alan adı saklanır.
+    """
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(..., min_length=8, max_length=2048)
+    kind: Literal["phishing", "false_positive"]
+    add_to_allowlist: bool = False
+    risk_score: Optional[float] = Field(None, ge=0, le=100)
+
+    @field_validator("url")
+    @classmethod
+    def _v_url(cls, v: str) -> str:
+        return _check_http_url(v)

@@ -9,7 +9,7 @@ Kullanım:
     python -m scripts.import_blacklist indirilen_dosya.csv
     python -m scripts.import_blacklist feed.txt --limit 20000
 
-Çıktı: backend/data/blacklist_feed.txt (backend yeniden başlatılınca yüklenir).
+Çıktı: backend/data/blacklist_feed.txt (çalışan backend dosyayı ~5 sn içinde kendisi yeniden yükler).
 Backend çalışırken internetten liste indirmez; bu betik de yalnızca yerel
 dosya okur.
 """
@@ -41,6 +41,26 @@ def read_urls(path: Path):
                 yield line.strip()
 
 
+def to_entries(urls, limit: int = 50000):
+    """URL'leri kara liste girdisine çevirir (sorgu parametreleri atılır). Dönüş: (girdiler, geçersiz)"""
+    seen, bad = set(), 0
+    for raw in urls:
+        try:
+            p = parse_url(raw)
+        except URLParseError:
+            bad += 1
+            continue
+        seen.add(f"{p.scheme}://{p.host}{p.path}" if p.path else f"{p.scheme}://{p.host}/")
+        if len(seen) >= limit:
+            break
+    return seen, bad
+
+
+def write_feed(entries, source_note: str) -> None:
+    """backend/data/blacklist_feed.txt dosyasını yazar (backend 5 sn içinde kendisi yeniden yükler)."""
+    OUT.write_text(f"# Kaynak: {source_note}\n" + "\n".join(sorted(entries)) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("source")
@@ -50,19 +70,9 @@ def main() -> int:
     if not src.exists():
         print(f"Dosya yok: {src}", file=sys.stderr)
         return 1
-    seen, bad = set(), 0
-    for raw in read_urls(src):
-        try:
-            p = parse_url(raw)
-        except URLParseError:
-            bad += 1
-            continue
-        # Sorgu parametreleri atılır (kişisel veri/oturum anahtarı içerebilir)
-        entry = f"{p.scheme}://{p.host}{p.path}" if p.path else f"{p.scheme}://{p.host}/"
-        seen.add(entry)
-        if len(seen) >= args.limit:
-            break
-    OUT.write_text(f"# Kaynak: {src.name}\n" + "\n".join(sorted(seen)) + "\n", encoding="utf-8")
+    # Sorgu parametreleri atılır (kişisel veri/oturum anahtarı içerebilir)
+    seen, bad = to_entries(read_urls(src), args.limit)
+    write_feed(seen, src.name)
     print(f"{len(seen):,} kayıt yazıldı -> {OUT} (geçersiz: {bad})")
     return 0
 

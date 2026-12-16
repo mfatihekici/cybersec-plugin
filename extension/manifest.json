@@ -17,7 +17,8 @@
   "permissions": [
     "webRequest",
     "webRequestBlocking",
-    "storage"
+    "storage",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://*/*",

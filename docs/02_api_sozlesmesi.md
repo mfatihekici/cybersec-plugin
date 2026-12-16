@@ -15,6 +15,8 @@ Taban adres: `http://127.0.0.1:8000` · Etkileşimli belge: `http://127.0.0.1:80
 | DELETE | `/history` | Geçmişi temizler |
 | GET | `/statistics?days=14` | Panel istatistikleri |
 | GET | `/model/info` | Model adı, özellik listesi, eşikler, test metrikleri |
+| POST | `/feedback` | Kullanıcı geri bildirimi: `{"url", "kind": "phishing"\|"false_positive", "add_to_allowlist", "risk_score"}` |
+| GET | `/feedback` | Geri bildirim kayıtları ve sayıları |
 | GET | `/settings` | Koruma ayarları |
 | PUT | `/settings` | Koruma ayarlarını kaydeder |
 
@@ -126,6 +128,8 @@ Kaynak: `backend/feature_extractor.py` (`DOMAIN_FEATURES`, `HOST_FEATURES`, `SCH
 **SCHEME (1):** is_https
 
 **PATH (15):** url_length, path_length, path_depth, query_length, num_query_params, digit_count_url, special_char_count_url, hyphen_count_url, percent_encoded_count, has_at_symbol, has_double_slash_path, has_embedded_url, url_entropy, keyword_count_path, brand_in_path
+**Metin girdisi:** `domain_text` = kayıtlı alan adı (eTLD+1). Karakter n-gram modeli seçilirse kullanılır; `feature_extractor.model_inputs()` sayısal özelliklerle birlikte üretir.
+
 **Hangi grupların modele girdiği eğitimde otomatik belirlenir** (`decide_feature_groups`): bir grubun dayandığı yapısal özellik (alt alan adı / HTTPS / yol) bir sınıfta neredeyse sabitse (≤%1 veya ≥%99) grup modelden çıkarılır ve yalnızca kural motorunda kullanılır. PhiUSIIL'de meşru URL'lerin tamamı `https://www.<alanadı>` olduğundan **URL modeli yalnızca DOMAIN grubunu** kullanır. Bütün gruplar her istekte hesaplanır (kurallar için); model yalnızca paketindeki `feature_names` listesini kullanır.
 
 **PAGE (21):** has_password_field, has_hidden_fields, has_submit_button, has_external_form_submit, iframe_count, img_count, css_count, js_count, self_ref_count, empty_ref_count, external_ref_count, external_ref_ratio, has_title, title_domain_match, has_favicon, has_description, has_copyright, has_social_net, has_bank_kw, has_pay_kw, has_crypto_kw

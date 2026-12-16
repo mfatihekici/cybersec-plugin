@@ -197,7 +197,7 @@
   const COLORS = { suspicious: ["#f9a825", "#1a1a1a"], high: ["#ef6c00", "#fff"], critical: ["#c62828", "#fff"] };
   const LABELS = { suspicious: "Şüpheli site", high: "Yüksek riskli site", critical: "Kritik riskli site" };
 
-  function showBanner(result) {
+  function showBanner(result, customText) {
     if (!result || !COLORS[result.risk_level]) return;
     const old = document.getElementById("phishguard-ai-banner");
     if (old) old.remove();
@@ -215,9 +215,9 @@
     strong.textContent = `PhishGuard AI: ${LABELS[result.risk_level]} (${Math.round(result.risk_score)}/100). `;
     msg.appendChild(strong);
     const reasons = (result.rules && result.rules.findings || []).slice(0, 2).map((f) => f.title);
-    msg.appendChild(document.createTextNode(
-      reasons.length ? "Neden: " + reasons.join(", ") + ". Kişisel bilgi girmeden önce adresi kontrol edin."
-        : "Kişisel bilgi girmeden önce adresi kontrol edin. Ayrıntılar için eklenti simgesine tıklayın."));
+    msg.appendChild(document.createTextNode(customText ||
+      (reasons.length ? "Neden: " + reasons.join(", ") + ". Kişisel bilgi girmeden önce adresi kontrol edin."
+        : "Kişisel bilgi girmeden önce adresi kontrol edin. Ayrıntılar için eklenti simgesine tıklayın.")));
     const close = document.createElement("button");
     close.textContent = "Kapat";
     close.setAttribute("style", `background:transparent;color:${fg};border:1px solid ${fg};border-radius:4px;padding:4px 10px;cursor:pointer`);
@@ -227,15 +227,97 @@
     (document.body || document.documentElement).appendChild(host);
   }
 
+  // --- Analiz ve dinamik sayfa takibi -------------------------------------
+  let lastResult = null;          // backend'in bu sayfa için son kararı
+  let lastUrl = location.href;
+  let lastSensitiveSig = "";
+  let reanalyzeCount = 0;
+  const MAX_REANALYZE = 5;        // SPA'larda sonsuz yeniden analizi önlemek için üst sınır
+
+  function isSensitiveField(el) {
+    if (!el || el.tagName === undefined) return false;
+    const tag = el.tagName.toLowerCase();
+    if (tag !== "input" && tag !== "select") return false;
+    const type = (el.getAttribute("type") || "text").toLowerCase();
+    if (type === "password") return true;
+    if (NON_TEXT.has(type)) return false;
+    const sig = fieldSignature(el);
+    return !!sig && (RE_CARD.test(sig) || RE_IDENTITY.test(sig));
+  }
+
+  /** Sayfadaki hassas alanların özeti (değer okunmaz; yalnızca sayım). */
+  function sensitiveSignature() {
+    let n = 0;
+    for (const el of document.querySelectorAll("input, select")) if (isSensitiveField(el)) n++;
+    return String(n);
+  }
+
   async function analyze() {
     try {
       const page = collect();
+      lastSensitiveSig = sensitiveSignature();
       const resp = await EXT.runtime.sendMessage({ type: "page_features", url: location.href, page });
+      if (resp && resp.state && resp.state.result) lastResult = resp.state.result;
       if (resp && resp.banner) showBanner(resp.banner);
     } catch (_) {
       /* arka plan betiği yanıt vermedi; popup durumu gösterir */
     }
   }
+
+  // Sayfa açıldıktan SONRA eklenen giriş/ödeme formları (modal, SPA) ve
+  // sayfa yenilenmeden değişen adresler (history.pushState) için yeniden analiz.
+  let debounce = null;
+  function scheduleCheck() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      if (reanalyzeCount >= MAX_REANALYZE) return;
+      if (location.href !== lastUrl) {
+        lastUrl = location.href;
+        reanalyzeCount++;
+        analyze();
+      } else if (sensitiveSignature() !== lastSensitiveSig) {
+        reanalyzeCount++;
+        analyze();
+      }
+    }, 800);
+  }
+  new MutationObserver(scheduleCheck).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("popstate", scheduleCheck);
+  window.addEventListener("hashchange", scheduleCheck);
+
+  // --- Anlık koruma: riskli sayfada hassas alana odaklanma ve form gönderimi ---
+  const isRisky = (r) => !!r && !r.allowlisted && ["suspicious", "high", "critical"].includes(r.risk_level);
+  let focusWarned = false;
+  document.addEventListener("focusin", (e) => {
+    if (focusWarned || !isRisky(lastResult) || !isSensitiveField(e.target)) return;
+    focusWarned = true;
+    showBanner(lastResult, "Bu sayfa riskli bulundu. Parola, kart veya kimlik bilgisi girmeden önce " +
+      "adres çubuğundaki alan adının gerçekten beklediğiniz kurum olduğundan emin olun.");
+  }, true);
+
+  const confirmedForms = new WeakSet();
+  function externalTarget(form) {
+    try {
+      const h = new URL(form.getAttribute("action") || location.href, location.href).hostname.toLowerCase();
+      const cur = location.hostname.toLowerCase();
+      return (h === cur || h.endsWith("." + cur) || cur.endsWith("." + h)) ? null : h;
+    } catch (_) { return null; }
+  }
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || confirmedForms.has(form)) return;
+    if (!isRisky(lastResult)) return;
+    const hasSensitive = Array.from(form.querySelectorAll("input, select")).some(isSensitiveField);
+    if (!hasSensitive) return;
+    const target = externalTarget(form);
+    if (!target && !["high", "critical"].includes(lastResult.risk_level)) return;
+    // İlk gönderim durdurulur; kullanıcı bilerek tekrar gönderirse izin verilir.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    confirmedForms.add(form);
+    showBanner(lastResult, (target ? `Bu form bilgilerinizi "${target}" adresine gönderiyor. ` : "") +
+      "Gönderim PhishGuard AI tarafından durduruldu. Siteden eminseniz formu tekrar gönderin.");
+  }, true);
 
   EXT.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg && msg.type === "collect") {

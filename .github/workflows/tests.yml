@@ -17,8 +17,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Bağımlılıklar
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install -r requirements.txt
+          cd tests/js && npm install --no-audit --no-fund
       - name: Gerekli veri dosyaları depoda mı?
         run: |
           for f in backend/data/brands.json backend/data/blacklist.txt backend/data/shared_hosting.txt \
@@ -44,3 +49,10 @@ jobs:
           node-version: "20"
       - name: Firefox eklenti denetimi (web-ext lint)
         run: npx --yes web-ext lint --source-dir extension --warnings-as-errors
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Chromium (Brave/Chrome/Edge) paketi üretilebiliyor mu?
+        run: |
+          python scripts/build_chromium_extension.py
+          python -c "import json; m=json.load(open('extension_chromium/manifest.json')); assert m['background']=={'service_worker':'sw.js'}; assert 'webRequestBlocking' not in m['permissions']; print('ok', m['permissions'])"

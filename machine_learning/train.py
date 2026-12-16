@@ -34,6 +34,8 @@ import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.compose import ColumnTransformer
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold, GroupShuffleSplit, RandomizedSearchCV
@@ -43,8 +45,8 @@ from sklearn.svm import LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from backend.feature_extractor import (FEATURE_LABELS_TR, PAGE_MODEL_FEATURES,
-                                      extract_url_features)
+from backend.feature_extractor import (FEATURE_LABELS_TR, PAGE_MODEL_FEATURES, TEXT_FEATURE,
+                                      model_inputs)
 from machine_learning import evaluate as ev
 from machine_learning.preprocessing import (
     EXCLUDED_COLUMNS,
@@ -112,6 +114,37 @@ def build_models(seed: int) -> Dict[str, tuple]:
     }
 
 
+# Metin (alan adı) girdisi kullanan modeller
+TEXT_MODELS = {"CharNgram-LR"}
+
+
+def build_text_model(numeric_names: List[str], seed: int) -> tuple:
+    """
+    Karakter n-gram modeli: alan adını 2-5 harflik parçalara böler (TF-IDF) ve
+    sayısal DOMAIN özellikleriyle birlikte Logistic Regression'a verir.
+    Deneyde (experiment_char_ngram.py) PhiUSIIL testinde ROC-AUC 0,855 ile
+    elle tasarlanmış özelliklerin (XGBoost 0,723) belirgin önüne geçti.
+    """
+    prep = ColumnTransformer([
+        ("ngram", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=3,
+                                  sublinear_tf=True, max_features=300_000), TEXT_FEATURE),
+        ("num", StandardScaler(), numeric_names),
+    ])
+    pipe = Pipeline([("prep", prep), ("clf", LogisticRegression(max_iter=3000, random_state=seed))])
+    return pipe, {"clf__C": [0.5, 1.0, 2.0, 4.0, 8.0], "clf__class_weight": [None, "balanced"]}
+
+
+def importance_with_names(model, names: List[str]) -> tuple:
+    """(özellik adları, önem değerleri); n-gram modelinde adlar dönüştürücüden alınır."""
+    if isinstance(model, Pipeline) and hasattr(model[0], "get_feature_names_out") \
+            and hasattr(model[-1], "coef_"):
+        raw = list(model[0].get_feature_names_out())
+        labels = [f"'{n[7:].strip()}' parçası" if n.startswith("ngram__")
+                  else FEATURE_LABELS_TR.get(n.split("__", 1)[-1], n) for n in raw]
+        return labels, np.abs(model[-1].coef_).ravel()
+    return [FEATURE_LABELS_TR.get(n, n) for n in names], feature_importance(model, names)
+
+
 def feature_importance(model, names: List[str]) -> np.ndarray:
     """Model türüne göre global özellik önemi."""
     if hasattr(model, "feature_importances_"):
@@ -154,11 +187,17 @@ def calibrate(base_model, X_cal, y_cal, method: str):
 # ---------------------------------------------------------------------------
 
 def run_feature_set(tag: str, X: pd.DataFrame, y: np.ndarray, groups: np.ndarray,
-                    splits: Dict[str, np.ndarray], fast: bool, seed: int) -> Dict:
+                    splits: Dict[str, np.ndarray], fast: bool, seed: int,
+                    text: np.ndarray = None) -> Dict:
+    """text verilirse (kayıtlı alan adları) karakter n-gram modeli de aday olur."""
     tr, va, te = splits["train"], splits["val"], splits["test"]
     # Kopya / sabit özellikleri YALNIZCA eğitim kümesine bakarak ayıkla
     keep, dropped = drop_correlated(X.iloc[tr])
     X = X[keep]
+    X_text = X.assign(**{TEXT_FEATURE: text}) if text is not None else None
+
+    def view(model_name: str) -> pd.DataFrame:
+        return X_text if model_name in TEXT_MODELS else X
     print(f"\n========== Özellik kümesi: {tag}  ({X.shape[1]} özellik, {len(dropped)} ayıklandı) ==========")
     for d in dropped:
         print(f"  [ayıklandı] {d['feature']}: {d['reason']}")
@@ -174,7 +213,12 @@ def run_feature_set(tag: str, X: pd.DataFrame, y: np.ndarray, groups: np.ndarray
     n_iter = 3 if fast else 10
 
     results, val_scores, test_scores, fitted, search_info = {}, {}, {}, {}, {}
-    for name, (est, space) in build_models(seed).items():
+    candidates_all = dict(build_models(seed))
+    if X_text is not None:
+        candidates_all["CharNgram-LR"] = build_text_model(list(X.columns), seed)
+    for name, (est, space) in candidates_all.items():
+        Xv = view(name)
+        Xtr, Xva, Xte = Xv.iloc[tr], Xv.iloc[va], Xv.iloc[te]
         t0 = time.perf_counter()
         n_groups = len(set(gtr[search_idx]))
         cv = GroupKFold(n_splits=min(3, n_groups))
@@ -215,6 +259,9 @@ def run_feature_set(tag: str, X: pd.DataFrame, y: np.ndarray, groups: np.ndarray
               f"tespit oranını veren ve tekil tahmin süresi {MAX_SINGLE_LATENCY_MS} ms altında "
               "kalan model seçildi (eşitlikte ROC-AUC).")
     print(f"  -> Seçilen model: {selected}")
+    Xsel = view(selected)
+    names = list(Xsel.columns)
+    Xtr, Xva, Xte = Xsel.iloc[tr], Xsel.iloc[va], Xsel.iloc[te]
 
     # --- Kalibrasyon: doğrulama kümesi grup bazlı ikiye bölünür ---
     gva = groups[va]
@@ -258,8 +305,8 @@ def run_feature_set(tag: str, X: pd.DataFrame, y: np.ndarray, groups: np.ndarray
                                REPORTS_DIR / f"{tag}_confusion.png", f"Karışıklık matrisleri - {tag}")
     ev.plot_metric_comparison(results, REPORTS_DIR / f"{tag}_comparison.png",
                               f"Model karşılaştırması - {tag} (test, eşik 0.5)")
-    ev.plot_feature_importance([FEATURE_LABELS_TR.get(n, n) for n in names],
-                               feature_importance(base, names),
+    imp_names, imp_vals = importance_with_names(base, names)
+    ev.plot_feature_importance(imp_names, imp_vals,
                                REPORTS_DIR / f"{tag}_feature_importance.png",
                                f"Özellik önemi - {selected}")
     ev.plot_calibration(yte, test_scores[selected], st_cal, REPORTS_DIR / f"{tag}_calibration.png")
@@ -274,6 +321,9 @@ def run_feature_set(tag: str, X: pd.DataFrame, y: np.ndarray, groups: np.ndarray
         expl = ShapExplainer(base, Xtr.sample(min(200, len(Xtr)), random_state=seed))
         sample = Xte.sample(min(500, len(Xte)), random_state=seed)
         vals = expl.shap_matrix(sample)
+        if vals is None and selected in TEXT_MODELS:
+            print("  [bilgi] N-gram modelinde global SHAP yerine katsayı grafiği kullanıldı "
+                  f"({tag}_feature_importance.png); tekil açıklamalar backend'de üretilir.")
         if vals is not None:
             shap_global = np.abs(vals).mean(axis=0)
             ev.plot_feature_importance([FEATURE_LABELS_TR.get(n, n) for n in names], shap_global,
@@ -321,7 +371,7 @@ def real_world_sanity_check(calibrated_model, feature_names: List[str], threshol
     alt alan adı, sorgu içeren) kaçı 'yüksek risk' eşiğini aşıyor?
     Bilimsel metrik değildir; veri seti artefaktlarına karşı alarmdır.
     """
-    rows = pd.DataFrame([extract_url_features(u) for u in LEGIT_REAL_URLS])
+    rows = pd.DataFrame([model_inputs(u) for u in LEGIT_REAL_URLS])
     for f in feature_names:            # sayfa modeli: HTML özellikleri yok -> nötr 0
         if f not in rows.columns:
             rows[f] = 0.0
@@ -440,14 +490,16 @@ def main() -> int:
                "excluded_columns": EXCLUDED_COLUMNS,
                "split_sizes": {k: int(len(v)) for k, v in splits.items()}, "feature_sets": {}}
     for tag, X in sets.items():
-        out = run_feature_set(tag, X, data.y, data.groups, splits, args.fast, args.seed)
+        out = run_feature_set(tag, X, data.y, data.groups, splits, args.fast, args.seed,
+                              text=np.asarray(data.groups) if tag == "url" else None)
         out["bundle"]["feature_groups"] = groups
         out["bundle"]["group_reasons"] = group_reasons
         joblib.dump(out["bundle"], models_dir / f"{tag}_model.joblib", compress=3)
         summary["feature_sets"][tag] = {k: v for k, v in out.items() if k not in ("bundle", "fitted")}
         if tag == "url" and not args.skip_split_experiment:
             summary["experiment_split"] = experiment_random_vs_group(
-                X[out["bundle"]["feature_names"]], data.y, data.groups,
+                X.assign(**{TEXT_FEATURE: np.asarray(data.groups)})[out["bundle"]["feature_names"]],
+                data.y, data.groups,
                 out["fitted"][out["selected"]], args.seed)
 
     info = {tag: {"model_name": fs["selected"], "thresholds": fs["thresholds"],

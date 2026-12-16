@@ -36,6 +36,14 @@ CREATE TABLE IF NOT EXISTS analyses (
     model_name   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_analyses_created ON analyses(created_at);
+CREATE TABLE IF NOT EXISTS feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT NOT NULL,
+    host        TEXT NOT NULL,
+    domain      TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    risk_score  REAL
+);
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -137,7 +145,26 @@ class Database:
             "avg_duration_ms": round(sum(durations) / len(durations), 2) if durations else 0.0,
             "daily": [{"date": d, **v} for d, v in daily.items()],
             "top_factors": [{"title": t, "count": n} for t, n in factor_counter.most_common(10)],
+            "feedback": self.feedback_counts(),
         }
+
+    # ------------------------------------------------------------ geri bildirim
+    def save_feedback(self, host: str, domain: str, kind: str, risk_score: Optional[float]) -> int:
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self._conn() as c:
+            cur = c.execute("INSERT INTO feedback (created_at, host, domain, kind, risk_score) "
+                            "VALUES (?,?,?,?,?)", (now, host, domain, kind, risk_score))
+            return int(cur.lastrowid)
+
+    def feedback(self, limit: int = 200) -> List[Dict]:
+        with self._conn() as c:
+            rows = c.execute("SELECT * FROM feedback ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def feedback_counts(self) -> Dict[str, int]:
+        with self._conn() as c:
+            rows = c.execute("SELECT kind, COUNT(*) AS n FROM feedback GROUP BY kind").fetchall()
+        return {r["kind"]: r["n"] for r in rows}
 
     # ---------------------------------------------------------------- ayarlar
     def get_settings(self) -> SettingsModel:

@@ -117,7 +117,7 @@ Firefox'ta `http://kutuphane.localhost:8080/index.html` adresini açın. Firefox
 .venv\Scripts\activate
 python -m pytest tests -v
 ```
-Beklenen: `94 passed`. Testler internete veya gerçek veri setine ihtiyaç duymaz; model gerektiren testler küçük, yapay bir veriyle eğitilen geçici modelleri kullanır.
+Beklenen: `102 passed` (Node.js ve `tests/js` içinde `npm install` yoksa 1 test atlanır). Testler internete veya gerçek veri setine ihtiyaç duymaz; model gerektiren testler küçük, yapay bir veriyle eğitilen geçici modelleri kullanır.
 
 Senaryo testleri (backend çalışırken):
 ```bat
@@ -156,6 +156,30 @@ python -m scripts.evaluate_realworld
 **Uyarı mantığı:** Kesin kanıt (kara liste, marka taklidi, homograf, alt alan adında marka, başka alan adına gönderilen parola/kart formu, çok yeni alan adı) yoksa URL aşamasında engelleme yapılmaz ve uyarı **yalnızca parola, kart veya kimlik isteyen sayfalarda** gösterilir. Ayarlardan kapatılabilir.
 
 **Alan adı yaşı (isteğe bağlı, varsayılan kapalı):** Ayarlar > "Yeni kaydedilmiş alan adlarını kontrol et". Açıkken yalnızca hassas alan isteyen ve popüler olmayan sitelerde kayıtlı alan adı rdap.org'a sorulur.
+
+## v0.3 yenilikleri
+
+| Özellik | Nerede | Not |
+|---|---|---|
+| **Karakter n-gram URL modeli** | `train.py` (aday model) | Alan adını 2-5 harflik parçalara böler. PhiUSIIL deneyinde ROC-AUC 0,855 (önceki 0,723). Yeniden eğitimde otomatik aday olur; seçilirse açıklamalar "alan adında 'logi' parçası" biçiminde gelir |
+| **Sonradan açılan formlar / SPA** | `content.js` | Giriş modalı veya sayfa yenilenmeden değişen adres yeniden analiz edilir (sayfa başına en fazla 5 kez) |
+| **Anlık koruma** | `content.js` | Riskli sayfada parola/kart alanına tıklanınca uyarı; başka alan adına giden hassas form ilk gönderimde durdurulur, ikinci gönderimde geçer. Değerler asla okunmaz |
+| **Sağ tık → "PhishGuard AI ile bağlantıyı tara"** | `background.js`, `scan.html` | Bağlantı açılmadan yalnızca adres analiz edilir |
+| **Güvenilir siteye ekle / Phishing bildir** | popup, uyarı sayfası, `POST /feedback` | Bildirilen adresler `backend/data/blacklist_user.txt`'e eklenir |
+| **Feed'den otomatik kara liste** | `collect_feeds` | Son 7 günün adresleri `blacklist_feed.txt`'e yazılır; çalışan backend 5 sn içinde kendisi yükler |
+| **Panel filtre, arama, CSV** | `dashboard.html` | CSV Türkçe Excel için `;` ayırıcılı |
+| **Meşru giriş sayfası testi** | `build_login_set`, `evaluate_login_pages` | Sayfa modelinin gerçek yanlış alarm oranı (aşağıda) |
+| **Chromium/Brave/Edge desteği** | `scripts/build_chromium_extension.py` | Berkay'ın katkısı; ayrıntılar yukarıda |
+
+### Sayfa modeli yanlış alarm testi (Node.js gerekir)
+
+Sayfa modeli PhiUSIIL'de F1 ≈ 0,99 veriyor, ancak o veri setindeki meşru sayfalar yalnızca ana sayfalar. Gerçek giriş sayfalarında ölçmek için:
+```bat
+cd tests\js && npm install && cd ..\..
+python -m scripts.build_login_set
+python -m scripts.evaluate_login_pages
+```
+Sayfa özellikleri eklentinin GERÇEK `content.js`'i ile çıkarılır. Sonuç: `machine_learning/reports/login_pages_eval.md`.
 
 ## Gerçek phishing adreslerini güvenle test etme
 

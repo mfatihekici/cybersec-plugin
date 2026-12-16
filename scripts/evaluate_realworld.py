@@ -67,8 +67,9 @@ def score_url(url: str, mm: ModelManager, rep: Reputation, bl_hosts: set) -> Dic
     model = mm.get("url")
     ml = ml_rep = None
     if model is not None:
+        inputs = {**feats, "domain_text": p.registered_domain}
         prob = float(model.model.predict_proba(
-            __import__("pandas").DataFrame([[feats[f] for f in model.feature_names]],
+            __import__("pandas").DataFrame([[inputs[f] for f in model.feature_names]],
                                            columns=model.feature_names))[0, 1])
         ml = scale_probability(prob, model.thresholds)
         ml_rep = ml * info["factor"]

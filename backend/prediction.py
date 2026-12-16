@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from backend.explainability import ShapExplainer
-from backend.feature_extractor import extract_url_features
+from backend.feature_extractor import model_inputs
 
 MAX_REAL_WORLD_FLAG_RATE = 0.10   # meşru gerçek adreslerin en fazla %10'u "yüksek" olabilir
 
@@ -144,7 +144,7 @@ def real_world_check(m: "LoadedModel") -> Dict:
     ve kullanıcıyı her sitede engeller -> model kullanılmaz.
     """
     from machine_learning.sanity_urls import LEGIT_REAL_URLS
-    rows = pd.DataFrame([extract_url_features(u) for u in LEGIT_REAL_URLS])
+    rows = pd.DataFrame([model_inputs(u) for u in LEGIT_REAL_URLS])
     for f in m.feature_names:
         if f not in rows.columns:
             rows[f] = 0.0

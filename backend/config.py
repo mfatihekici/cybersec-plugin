@@ -30,6 +30,7 @@ ALLOWED_ORIGIN_REGEX = r"^(?:moz|chrome)-extension://[0-9a-zA-Z-]{8,64}$"
 MODELS_DIR = Path(os.getenv("PHISHGUARD_MODELS_DIR", ROOT_DIR / "machine_learning" / "models"))
 DB_PATH = Path(os.getenv("PHISHGUARD_DB_PATH", DATA_DIR / "phishguard.db"))
 BLACKLIST_FILES = [DATA_DIR / "blacklist.txt", DATA_DIR / "blacklist_feed.txt"]
+BLACKLIST_USER_FILE = Path(os.getenv("PHISHGUARD_USER_BLACKLIST", DATA_DIR / "blacklist_user.txt"))
 TRANCO_PATH = Path(os.getenv("PHISHGUARD_TRANCO_PATH", DATA_DIR / "tranco.csv"))
 TRANCO_MAX_RANK = int(os.getenv("PHISHGUARD_TRANCO_MAX_RANK", "200000"))  # bellek: ~25 MB
 SHARED_HOSTING_PATH = DATA_DIR / "shared_hosting.txt"

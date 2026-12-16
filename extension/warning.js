@@ -62,6 +62,30 @@
     await EXT.runtime.sendMessage({ type: "proceed_anyway", tabId, url });
   });
 
+  // Yanlış alarm: alan adını güvenilir listeye ekle ve siteye geç (iki tıklamayla onay)
+  let trustArmed = false;
+  document.getElementById("trustBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("trustBtn");
+    if (!/^https?:\/\//i.test(url)) return;
+    if (!trustArmed) {
+      trustArmed = true;
+      btn.textContent = "Emin misiniz? Bu alan adı bir daha uyarılmayacak. Tekrar tıklayın";
+      setTimeout(() => { trustArmed = false; btn.textContent = "Bu bir hata: güvenilir listeye ekle"; }, 5000);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await PG.api("/feedback", { method: "POST", body: {
+        url, kind: "false_positive", add_to_allowlist: true,
+        risk_score: result ? result.risk_score : null } });
+      await EXT.runtime.sendMessage({ type: "settings_updated" });
+      await EXT.runtime.sendMessage({ type: "proceed_anyway", tabId, url });
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = "Eklenemedi: " + e.message;
+    }
+  });
+
   // Tarayıcı diyalogu (confirm) yerine ikinci tıklama ile onay
   let armed = false;
   function confirmProceed() {

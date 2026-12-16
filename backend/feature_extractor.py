@@ -155,6 +155,10 @@ PATH_FEATURES: List[str] = [
 
 URL_FEATURES: List[str] = DOMAIN_FEATURES + HOST_FEATURES + SCHEME_FEATURES + PATH_FEATURES
 
+# Metin girdisi: kayıtlı alan adının kendisi (karakter n-gram modeli için).
+# Yalnızca eTLD+1 olduğu için www/yol/alt alan adı artefaktlarından etkilenmez.
+TEXT_FEATURE = "domain_text"
+
 # Eğitimde artefakt kontrolüne göre seçilebilen gruplar
 FEATURE_GROUPS: Dict[str, List[str]] = {
     "domain": DOMAIN_FEATURES,
@@ -580,6 +584,17 @@ def extract_url_features(url: str | ParsedURL) -> Dict[str, float]:
         "brand_in_path": int(bool(mentions["path"])),
     }
     return {k: float(f[k]) for k in URL_FEATURES}
+
+
+def model_inputs(url: str | ParsedURL) -> Dict[str, Any]:
+    """
+    URL modeline verilebilecek TÜM girdiler: sayısal URL özellikleri + alan adı metni.
+    Eğitimde (preprocessing: groups = registered_domain) ve canlıda aynı tanım.
+    """
+    p = url if isinstance(url, ParsedURL) else parse_url(url)
+    out: Dict[str, Any] = dict(extract_url_features(p))
+    out[TEXT_FEATURE] = p.registered_domain
+    return out
 
 
 def url_context(url: str | ParsedURL) -> Dict[str, Any]:

@@ -35,6 +35,7 @@ from backend import config
 from backend.blacklist import Blacklist
 from backend.database import Database
 from backend.feature_extractor import (
+    TEXT_FEATURE,
     URLParseError,
     extract_page_features,
     extract_url_features,
@@ -61,6 +62,7 @@ from backend.schemas import (
     AnalysisResponse,
     AnalyzePageRequest,
     AnalyzeUrlRequest,
+    FeedbackIn,
     SettingsModel,
 )
 
@@ -106,7 +108,7 @@ class AppState:
         self.started = time.time()
         self.db = Database(config.DB_PATH)
         self.models = ModelManager(config.MODELS_DIR)
-        self.blacklist = Blacklist(config.BLACKLIST_FILES)
+        self.blacklist = Blacklist(config.BLACKLIST_FILES, user_file=config.BLACKLIST_USER_FILE)
         self.reputation = Reputation(config.TRANCO_PATH, config.SHARED_HOSTING_PATH,
                                      config.TRANCO_MAX_RANK)
         self.domain_age = DomainAge(config.DB_PATH)
@@ -274,7 +276,7 @@ def analyze_url_sync(req: AnalyzeUrlRequest) -> Dict:
     feats = extract_url_features(p)
     ctx = url_context(p)
     findings = url_rules(feats, ctx)
-    ml = _ml_component("url", feats)
+    ml = _ml_component("url", {**feats, TEXT_FEATURE: p.registered_domain})
     bl = state.blacklist.check(req.url)
     result = _finalize("url", p, findings, ml, bl, t0, req.visit_id)
     state.cache.set(key, {k: v for k, v in result.items() if k != "analysis_id"})
@@ -291,12 +293,13 @@ def analyze_page_sync(req: AnalyzePageRequest) -> Dict:
     uctx = url_context(p)
     pctx = page_context(p, page)
     findings = url_rules(url_f, uctx) + page_rules(page_f, pctx, url_f, p.registered_domain)
+    url_in = {**url_f, TEXT_FEATURE: p.registered_domain}
     if not state.settings.analyze_pages:
-        ml = _ml_component("url", url_f)
+        ml = _ml_component("url", url_in)
     else:
-        ml = _ml_component("page", {**url_f, **page_f})
+        ml = _ml_component("page", {**url_in, **page_f})
         if not ml["available"]:          # sayfa modeli yoksa URL modeline düş
-            ml = _ml_component("url", url_f)
+            ml = _ml_component("url", url_in)
     bl = state.blacklist.check(req.url)
     sensitive = (req.page.password_field_count + req.page.card_field_count
                  + req.page.identity_field_count) > 0
@@ -358,6 +361,42 @@ def statistics(days: int = Query(14, ge=1, le=90)):
 def model_info():
     return {"models": state.models.info(), "score_note": SCORE_NOTE,
             "level_bands": config.LEVEL_BANDS}
+
+
+@app.post("/feedback")
+def post_feedback(fb: FeedbackIn):
+    """
+    Kullanıcı geri bildirimi:
+      * phishing       -> host kullanıcı kara listesine eklenir (blacklist_user.txt)
+      * false_positive -> kaydedilir; add_to_allowlist=true ise alan adı güvenilir listeye eklenir
+    Kayıtlar yeniden eğitim / hata analizi için /feedback ile okunabilir.
+    """
+    try:
+        p = parse_url(fb.url)
+    except URLParseError as exc:
+        raise HTTPException(status_code=400, detail=f"Geçersiz URL: {exc}")
+    state.db.save_feedback(p.host_no_www, p.registered_domain, fb.kind, fb.risk_score)
+    out = {"ok": True, "host": p.host_no_www, "domain": p.registered_domain,
+           "blacklisted": False, "allowlisted": False}
+    if fb.kind == "phishing":
+        state.blacklist.add_user_entry(p.host_no_www)     # zaten varsa tekrar eklenmez
+        out["blacklisted"] = True
+        if p.registered_domain in state.settings.allowlist:   # çelişkiyi önle
+            state.settings = state.db.save_settings(state.settings.model_copy(update={
+                "allowlist": [d for d in state.settings.allowlist if d != p.registered_domain]}))
+    elif fb.add_to_allowlist and p.registered_domain not in state.settings.allowlist:
+        new = state.settings.model_copy(update={"allowlist": state.settings.allowlist + [p.registered_domain]})
+        state.settings = state.db.save_settings(SettingsModel(**new.model_dump()))
+        out["allowlisted"] = True
+    elif fb.add_to_allowlist:
+        out["allowlisted"] = True
+    state.cache.clear()
+    return out
+
+
+@app.get("/feedback")
+def get_feedback(limit: int = Query(200, ge=1, le=1000)):
+    return {"items": state.db.feedback(limit), "counts": state.db.feedback_counts()}
 
 
 @app.get("/settings", response_model=SettingsModel)

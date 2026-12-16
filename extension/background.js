@@ -293,8 +293,34 @@ EXT.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
+// ---------------------------------------------------------------- sağ tık: bağlantıyı tara
+// Bağlantıya gidilmeden yalnızca URL analizi yapılır (backend siteyi ziyaret etmez).
+const MENU_ID = "phishguard-scan-link";
+
+function createMenus() {
+  if (!EXT.contextMenus) return;
+  // Firefox ve Chromium MV3'te removeAll bir Promise döndürür (geri çağırma kullanılmaz)
+  Promise.resolve(EXT.contextMenus.removeAll()).then(() => {
+    EXT.contextMenus.create({
+      id: MENU_ID,
+      title: "PhishGuard AI ile bağlantıyı tara",
+      contexts: ["link"],
+      targetUrlPatterns: ["http://*/*", "https://*/*"]
+    });
+  }).catch(() => {});
+}
+
+if (EXT.contextMenus) {
+  EXT.contextMenus.onClicked.addListener((info) => {
+    if (info.menuItemId !== MENU_ID || !info.linkUrl) return;
+    const url = EXT.runtime.getURL("scan.html") + "?url=" + encodeURIComponent(info.linkUrl);
+    EXT.windows.create({ url, type: "popup", width: 440, height: 640 }).catch(() => EXT.tabs.create({ url }));
+  });
+}
+
 // ---------------------------------------------------------------- kurulum
 EXT.runtime.onInstalled.addListener(async () => {
+  createMenus();
   await syncSettingsFromBackend();
   // MV3'te site izinleri kurulumda verilmemiş olabilir -> kurulum sayfası
   const ok = await EXT.permissions.contains({ origins: ["http://*/*", "https://*/*"] });
@@ -303,4 +329,4 @@ EXT.runtime.onInstalled.addListener(async () => {
   }
 });
 
-EXT.runtime.onStartup.addListener(() => { syncSettingsFromBackend(); });
+EXT.runtime.onStartup.addListener(() => { syncSettingsFromBackend(); createMenus(); });

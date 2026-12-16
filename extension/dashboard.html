@@ -30,6 +30,21 @@
     <div class="card">
       <h2>Analiz geçmişi</h2>
       <p class="muted small">Gizlilik: yalnızca alan adı saklanır; tam URL, yol, sorgu parametreleri ve sayfa içeriği kaydedilmez.</p>
+      <div class="row wrap" style="margin-bottom:8px">
+        <input type="text" id="searchBox" placeholder="Alan adında ara…" style="max-width:240px" spellcheck="false">
+        <select id="levelFilter" style="width:auto">
+          <option value="">Tüm seviyeler</option>
+          <option value="low">Düşük</option><option value="suspicious">Şüpheli</option>
+          <option value="high">Yüksek</option><option value="critical">Kritik</option>
+        </select>
+        <select id="actionFilter" style="width:auto">
+          <option value="">Tüm durumlar</option>
+          <option value="block">Engellendi</option><option value="warn">Uyarıldı</option><option value="allow">İzin verildi</option>
+        </select>
+        <span class="spacer"></span>
+        <span class="muted small" id="historyCount"></span>
+        <button class="btn" id="csvBtn">CSV indir</button>
+      </div>
       <div style="overflow-x:auto"><table>
         <thead><tr><th>Zaman</th><th>Alan adı</th><th>Puan</th><th>Seviye</th><th>Aşama</th><th>Durum</th><th>Faktörler</th><th>Süre</th></tr></thead>
         <tbody id="historyBody"></tbody>

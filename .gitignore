@@ -36,3 +36,4 @@ Thumbs.db
 # backend/data/ de dislanir ve backend calismaz.)
 /data/
 backend/data/domain_age_cache.json
+backend/data/blacklist_user.txt

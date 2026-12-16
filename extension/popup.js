@@ -4,39 +4,8 @@
 const $ = (id) => document.getElementById(id);
 let currentTab = null;
 
-/** 0-100 puan için yarım daire gösterge (SVG). */
-function gauge(score, level) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 100 100");
-  svg.setAttribute("class", "gauge");
-  const color = PG.levelInfo(level).color;
-  const r = 40, c = 2 * Math.PI * r;
-  const bg = document.createElementNS(NS, "circle");
-  bg.setAttribute("cx", 50); bg.setAttribute("cy", 50); bg.setAttribute("r", r);
-  bg.setAttribute("fill", "none"); bg.setAttribute("stroke", "var(--border)"); bg.setAttribute("stroke-width", 10);
-  const fg = document.createElementNS(NS, "circle");
-  fg.setAttribute("cx", 50); fg.setAttribute("cy", 50); fg.setAttribute("r", r);
-  fg.setAttribute("fill", "none"); fg.setAttribute("stroke", color); fg.setAttribute("stroke-width", 10);
-  fg.setAttribute("stroke-linecap", "round");
-  const frac = score === null ? 0 : Math.max(0, Math.min(100, score)) / 100;
-  fg.setAttribute("stroke-dasharray", `${c * frac} ${c}`);
-  fg.setAttribute("transform", "rotate(-90 50 50)");
-  const t = document.createElementNS(NS, "text");
-  t.setAttribute("x", 50); t.setAttribute("y", 56); t.setAttribute("text-anchor", "middle");
-  t.setAttribute("style", "font-size:24px;font-weight:700;fill:var(--text)");
-  t.textContent = score === null ? "?" : String(Math.round(score));
-  svg.append(bg, fg, t);
-  return svg;
-}
-
-function findingItem(f) {
-  return PG.el("li", {}, [
-    PG.el("span", { class: "sev sev-" + f.severity, text: f.severity.toUpperCase() }),
-    PG.el("span", { class: "finding-title", text: f.title }),
-    f.detail ? PG.el("div", { class: "muted small", text: f.detail }) : null
-  ]);
-}
+const gauge = (score, level) => PG.gauge(score, level);
+const findingItem = (f) => PG.findingItem(f);
 
 function render(st) {
   const root = $("content");
@@ -141,7 +110,64 @@ function render(st) {
     }
   }
   root.append(mlCard);
+  root.append(actionsCard(r));
   root.append(PG.el("p", { class: "muted small", text: r.score_note }));
+}
+
+/** Tek tıkla güvenilir liste / phishing bildirimi (ikinci tıklamayla onay). */
+function actionsCard(r) {
+  const msg = PG.el("div", { class: "small muted" });
+  const confirmClick = (btn, label, fn) => {
+    let armed = false;
+    btn.addEventListener("click", async () => {
+      if (!armed) {
+        armed = true;
+        btn.textContent = "Emin misiniz? Tekrar tıklayın";
+        setTimeout(() => { armed = false; btn.textContent = label; }, 4000);
+        return;
+      }
+      btn.disabled = true;
+      try { await fn(); } catch (e) { msg.textContent = "İşlem başarısız: " + e.message; btn.disabled = false; }
+    });
+  };
+  const after = async (text) => {
+    msg.textContent = text;
+    await EXT.runtime.sendMessage({ type: "settings_updated" });
+    const st = await EXT.runtime.sendMessage({ type: "rescan", tabId: currentTab.id });
+    setTimeout(async () => render(await EXT.runtime.sendMessage({ type: "get_state", tabId: currentTab.id }) || st), 900);
+  };
+  const buttons = [];
+  if (r.allowlisted) {
+    const b = PG.el("button", { class: "btn", text: "Güvenilir listeden çıkar" });
+    confirmClick(b, "Güvenilir listeden çıkar", async () => {
+      const s = await PG.api("/settings");
+      s.allowlist = (s.allowlist || []).filter((d) => d !== r.domain);
+      await PG.api("/settings", { method: "PUT", body: s });
+      await after("Güvenilir listeden çıkarıldı.");
+    });
+    buttons.push(b);
+  } else {
+    const trust = PG.el("button", { class: "btn", text: "Güvenilir siteye ekle" });
+    confirmClick(trust, "Güvenilir siteye ekle", async () => {
+      await PG.api("/feedback", { method: "POST", body: {
+        url: currentTab.url, kind: "false_positive", add_to_allowlist: true, risk_score: r.risk_score } });
+      await after(`${r.domain} güvenilir listeye eklendi.`);
+    });
+    buttons.push(trust);
+  }
+  if (!(r.blacklist && r.blacklist.matched)) {
+    const report = PG.el("button", { class: "btn danger", text: "Phishing olarak bildir" });
+    confirmClick(report, "Phishing olarak bildir", async () => {
+      await PG.api("/feedback", { method: "POST", body: { url: currentTab.url, kind: "phishing", risk_score: r.risk_score } });
+      await after(`${r.host} yerel kara listeye eklendi.`);
+    });
+    buttons.push(report);
+  }
+  return PG.el("div", { class: "card" }, [
+    PG.el("h3", { text: "Geri bildirim" }),
+    PG.el("div", { class: "row wrap" }, buttons),
+    msg
+  ]);
 }
 
 async function refreshBackendStatus() {
