@@ -10,8 +10,8 @@
   document.getElementById("domain").textContent = host;
 
   let data = null;
-  if (browser.storage.session) {
-    const r = await browser.storage.session.get("warn_" + tabId);
+  if (EXT.storage.session) {
+    const r = await EXT.storage.session.get("warn_" + tabId);
     data = r["warn_" + tabId] || null;
   }
   const result = data && data.url === url ? data.result : null;
@@ -52,14 +52,14 @@
   // Geçmiş yoksa (yeni sekme) sekme kapatılır.
   document.getElementById("backBtn").addEventListener("click", async () => {
     if (history.length > 1) { history.back(); return; }
-    const t = await browser.tabs.getCurrent();
-    if (t) browser.tabs.remove(t.id);
+    const t = await EXT.tabs.getCurrent();
+    if (t) EXT.tabs.remove(t.id);
   });
   document.getElementById("proceedBtn").addEventListener("click", async () => {
     if (!/^https?:\/\//i.test(url)) return;
     const ok = confirmProceed();
     if (!ok) return;
-    await browser.runtime.sendMessage({ type: "proceed_anyway", tabId, url });
+    await EXT.runtime.sendMessage({ type: "proceed_anyway", tabId, url });
   });
 
   // Tarayıcı diyalogu (confirm) yerine ikinci tıklama ile onay

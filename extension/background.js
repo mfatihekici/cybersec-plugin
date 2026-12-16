@@ -17,9 +17,11 @@
  */
 "use strict";
 
-const SESSION = browser.storage.session || null; // Firefox 115+
+const SESSION = EXT.storage.session || null; // Firefox 115+ / Chromium MV3
 const memState = new Map();       // tabId -> durum (bellek)
 const redirects = new Map();      // tabId -> { target, count }
+const CAN_BLOCK_WEBREQUEST = typeof browser !== "undefined" &&
+  !!(EXT.runtime.getManifest().permissions || []).includes("webRequestBlocking");
 
 // ---------------------------------------------------------------- durum
 async function getTabState(tabId) {
@@ -43,7 +45,7 @@ async function setTabState(tabId, st) {
   updateBadge(tabId, st);
 }
 
-browser.tabs.onRemoved.addListener((tabId) => {
+EXT.tabs.onRemoved.addListener((tabId) => {
   memState.delete(tabId);
   redirects.delete(tabId);
   if (SESSION) SESSION.remove("tab_" + tabId).catch(() => {});
@@ -61,13 +63,13 @@ function updateBadge(tabId, st) {
     text = String(Math.round(st.result.risk_score));
     color = PG.levelInfo(st.result.risk_level).color;
   }
-  browser.action.setBadgeText({ tabId, text }).catch(() => {});
-  browser.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
+  EXT.action.setBadgeText({ tabId, text }).catch(() => {});
+  EXT.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
   const title = st.status === "error"
     ? "PhishGuard AI: analiz yapılamadı (" + (st.error || "backend") + ")"
     : st.result ? `PhishGuard AI: ${PG.levelInfo(st.result.risk_level).label} (${Math.round(st.result.risk_score)}/100)`
       : "PhishGuard AI";
-  browser.action.setTitle({ tabId, title }).catch(() => {});
+  EXT.action.setTitle({ tabId, title }).catch(() => {});
 }
 
 // ---------------------------------------------------------------- ayarlar
@@ -78,7 +80,7 @@ async function getSettings() {
 async function syncSettingsFromBackend() {
   try {
     const s = await PG.api("/settings", { timeoutMs: 2000 });
-    await browser.storage.local.set({ settingsCache: s });
+    await EXT.storage.local.set({ settingsCache: s });
     return s;
   } catch (_) {
     return null;
@@ -118,10 +120,14 @@ async function isBackendUrl(url) {
 
 function openWarning(tabId, url, result) {
   const params = new URLSearchParams({ tab: String(tabId), url });
-  const target = browser.runtime.getURL("warning.html") + "?" + params.toString();
+  const target = EXT.runtime.getURL("warning.html") + "?" + params.toString();
   // Sonucu oturum deposunda tut: uyarı sayfası bulguları buradan okur
-  if (SESSION) SESSION.set({ ["warn_" + tabId]: { url, result } }).catch(() => {});
-  setTimeout(() => browser.tabs.update(tabId, { url: target }).catch(() => {}), 0);
+  const save = SESSION
+    ? SESSION.set({ ["warn_" + tabId]: { url, result } }).catch(() => {})
+    : Promise.resolve();
+  save.finally(() => {
+    setTimeout(() => EXT.tabs.update(tabId, { url: target }).catch(() => {}), 0);
+  });
 }
 
 // ---------------------------------------------------------------- 1) URL analizi
@@ -168,13 +174,22 @@ async function onBeforeRequest(details) {
   return {};
 }
 
-browser.webRequest.onBeforeRequest.addListener(
-  onBeforeRequest,
-  { urls: ["http://*/*", "https://*/*"], types: ["main_frame"] },
-  ["blocking"]
-);
+if (CAN_BLOCK_WEBREQUEST) {
+  EXT.webRequest.onBeforeRequest.addListener(
+    onBeforeRequest,
+    { urls: ["http://*/*", "https://*/*"], types: ["main_frame"] },
+    ["blocking"]
+  );
+} else {
+  // Chromium (Brave/Chrome/Edge) MV3 engelleyici webRequest'i desteklemez;
+  // karar "block" olursa openWarning sekmeyi anında uyarı sayfasına yönlendirir.
+  EXT.webRequest.onBeforeRequest.addListener(
+    (details) => { onBeforeRequest(details); },
+    { urls: ["http://*/*", "https://*/*"], types: ["main_frame"] }
+  );
+}
 
-browser.webRequest.onBeforeRedirect.addListener((d) => {
+EXT.webRequest.onBeforeRedirect.addListener((d) => {
   if (d.tabId < 0) return;
   const prev = redirects.get(d.tabId);
   redirects.set(d.tabId, { target: d.redirectUrl, count: (prev ? prev.count : 0) + 1 });
@@ -219,19 +234,26 @@ async function analyzePage(tabId, url, page) {
 }
 
 // ---------------------------------------------------------------- mesajlar
-browser.runtime.onMessage.addListener((msg, sender) => {
-  if (!msg || typeof msg.type !== "string") return undefined;
+EXT.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || typeof msg.type !== "string") return false;
+  const reply = (promise) => {
+    Promise.resolve(promise).then(
+      (res) => sendResponse(res),
+      (err) => sendResponse({ error: err && err.message ? err.message : String(err) })
+    );
+    return true;
+  };
   switch (msg.type) {
     case "page_features":
-      if (!sender.tab || sender.tab.id === undefined) return undefined;
-      return analyzePage(sender.tab.id, msg.url, msg.page);
+      if (!sender.tab || sender.tab.id === undefined) return false;
+      return reply(analyzePage(sender.tab.id, msg.url, msg.page));
 
     case "get_state":
-      return getTabState(msg.tabId);
+      return reply(getTabState(msg.tabId));
 
     case "rescan":
-      return (async () => {
-        const tab = await browser.tabs.get(msg.tabId);
+      return reply((async () => {
+        const tab = await EXT.tabs.get(msg.tabId);
         if (!tab.url || !/^https?:/.test(tab.url)) return { error: "Bu sayfa analiz edilemez" };
         const visitId = newVisitId();
         try {
@@ -240,45 +262,45 @@ browser.runtime.onMessage.addListener((msg, sender) => {
           });
           await setTabState(msg.tabId, { url: tab.url, visitId, status: "ok", stage: "url", result });
           // DOM özelliklerini yeniden topla (content script yanıt verirse sayfa analizi yapılır)
-          try { await browser.tabs.sendMessage(msg.tabId, { type: "collect" }); } catch (_) {}
+          try { await EXT.tabs.sendMessage(msg.tabId, { type: "collect" }); } catch (_) {}
           return await getTabState(msg.tabId);
         } catch (err) {
           const st = { url: tab.url, visitId, status: "error", error: err.message };
           await setTabState(msg.tabId, st);
           return st;
         }
-      })();
+      })());
 
     case "health":
-      return PG.api("/health", { timeoutMs: 1500 })
+      return reply(PG.api("/health", { timeoutMs: 1500 })
         .then((h) => ({ ok: true, health: h }))
-        .catch((e) => ({ ok: false, error: e.message }));
+        .catch((e) => ({ ok: false, error: e.message })));
 
     case "proceed_anyway":
-      return (async () => {
+      return reply((async () => {
         const host = hostOf(msg.url);
         if (!host) return { ok: false };
         await addBypass(host);
-        await browser.tabs.update(msg.tabId, { url: msg.url });
+        await EXT.tabs.update(msg.tabId, { url: msg.url });
         return { ok: true };
-      })();
+      })());
 
     case "settings_updated":
-      return syncSettingsFromBackend();
+      return reply(syncSettingsFromBackend());
 
     default:
-      return undefined;
+      return false;
   }
 });
 
 // ---------------------------------------------------------------- kurulum
-browser.runtime.onInstalled.addListener(async () => {
+EXT.runtime.onInstalled.addListener(async () => {
   await syncSettingsFromBackend();
   // MV3'te site izinleri kurulumda verilmemiş olabilir -> kurulum sayfası
-  const ok = await browser.permissions.contains({ origins: ["http://*/*", "https://*/*"] });
+  const ok = await EXT.permissions.contains({ origins: ["http://*/*", "https://*/*"] });
   if (!ok) {
-    browser.tabs.create({ url: browser.runtime.getURL("settings.html?setup=1") });
+    EXT.tabs.create({ url: EXT.runtime.getURL("settings.html?setup=1") });
   }
 });
 
-browser.runtime.onStartup.addListener(() => { syncSettingsFromBackend(); });
+EXT.runtime.onStartup.addListener(() => { syncSettingsFromBackend(); });

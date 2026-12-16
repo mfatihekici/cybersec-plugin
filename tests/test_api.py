@@ -12,6 +12,7 @@ from backend.schemas import PageFeaturesIn
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "demo_page_features.json")
                       .read_text(encoding="utf-8"))["pages"]
 EXT_ORIGIN = "moz-extension://1234abcd-12ab-34cd-56ef-1234567890ab"
+CHROME_EXT_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
 
 
 def test_health(client):
@@ -67,6 +68,9 @@ def test_web_origin_forbidden_extension_origin_allowed(client):
     r = client.post("/analyze/url", json={"url": "https://a.com/"}, headers={"Origin": EXT_ORIGIN})
     assert r.status_code == 200
     assert r.headers.get("access-control-allow-origin") == EXT_ORIGIN
+    r2 = client.post("/analyze/url", json={"url": "https://a.com/"}, headers={"Origin": CHROME_EXT_ORIGIN})
+    assert r2.status_code == 200
+    assert r2.headers.get("access-control-allow-origin") == CHROME_EXT_ORIGIN
     pre = client.options("/settings", headers={"Origin": "https://kotu-site.example",
                                                "Access-Control-Request-Method": "PUT"})
     assert pre.headers.get("access-control-allow-origin") is None

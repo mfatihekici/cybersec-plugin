@@ -23,8 +23,8 @@ PORT = int(os.getenv("PHISHGUARD_PORT", "8000"))
 ALLOWED_HOSTS = [h.strip() for h in os.getenv(
     "PHISHGUARD_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
 
-# Yalnızca Firefox eklenti sayfalarından gelen tarayıcı isteklerine izin verilir.
-ALLOWED_ORIGIN_REGEX = r"^moz-extension://[0-9a-fA-F-]{8,64}$"
+# Yalnızca Firefox ve Chromium (Brave/Chrome/Edge) eklenti sayfalarından gelen isteklere izin verilir.
+ALLOWED_ORIGIN_REGEX = r"^(?:moz|chrome)-extension://[0-9a-zA-Z-]{8,64}$"
 
 # Dosya yolları
 MODELS_DIR = Path(os.getenv("PHISHGUARD_MODELS_DIR", ROOT_DIR / "machine_learning" / "models"))
