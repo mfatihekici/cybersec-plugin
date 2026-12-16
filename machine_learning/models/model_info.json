@@ -1,15 +1,15 @@
 {
   "url": {
-    "model_name": "XGBoost",
+    "model_name": "CharNgram-LR",
     "thresholds": {
-      "suspicious": 0.6888,
-      "high": 0.8521,
-      "critical": 0.883,
+      "suspicious": 0.54,
+      "high": 0.7683,
+      "critical": 0.9246,
       "source": "validation",
       "recall_at": {
-        "suspicious": 0.1688,
-        "high": 0.0923,
-        "critical": 0.0777
+        "suspicious": 0.5359,
+        "high": 0.4098,
+        "critical": 0.3076
       },
       "targets": {
         "suspicious_max_fpr": 0.05,
@@ -18,30 +18,30 @@
       }
     },
     "test_metrics_at_high": {
-      "threshold": 0.8521,
-      "accuracy": 0.6989393269777132,
-      "precision": 0.9150154117129018,
-      "recall": 0.18192960952547715,
-      "f1": 0.30351274373767617,
-      "roc_auc": 0.7269435747903978,
-      "fpr": 0.009528041074249606,
-      "fnr": 0.8180703904745229,
+      "threshold": 0.7683,
+      "accuracy": 0.7959491415058775,
+      "precision": 0.9503937007874016,
+      "recall": 0.38578734285105476,
+      "f1": 0.5488026674749924,
+      "roc_auc": 0.8524211875674793,
+      "fpr": 0.009548830394583943,
+      "fnr": 0.6142126571489452,
       "confusion_matrix": {
-        "tn": 20063,
-        "fp": 193,
-        "fn": 9344,
-        "tp": 2078
+        "tn": 19604,
+        "fp": 189,
+        "fn": 5765,
+        "tp": 3621
       },
-      "brier": 0.2248069264060419
+      "brier": 0.1317803216782296
     },
     "calibration": {
       "method": "sigmoid",
       "brier_by_method_val": {
-        "sigmoid": 0.24849,
-        "isotonic": 0.32053
+        "sigmoid": 0.13566,
+        "isotonic": 0.13589
       },
-      "brier_before_test": 0.18694554269313812,
-      "brier_after_test": 0.2248069264060419,
+      "brier_before_test": 0.13501147322362034,
+      "brier_after_test": 0.1317803216782296,
       "note": "Kalibrasyon veri setinin sınıf oranına (~%43 phishing) göre yapılmıştır. Gerçek internette phishing oranı çok daha düşüktür; bu nedenle skor 'olasılık' değil 'risk skoru' olarak sunulur."
     }
   },
@@ -78,7 +78,7 @@
         "fn": 78,
         "tp": 11344
       },
-      "brier": 0.0060183399287791
+      "brier": 0.0060183399581547545
     },
     "calibration": {
       "method": "sigmoid",
@@ -87,11 +87,11 @@
         "isotonic": 0.00409
       },
       "brier_before_test": 0.0056587085127830505,
-      "brier_after_test": 0.0060183399287791,
+      "brier_after_test": 0.0060183399581547545,
       "note": "Kalibrasyon veri setinin sınıf oranına (~%43 phishing) göre yapılmıştır. Gerçek internette phishing oranı çok daha düşüktür; bu nedenle skor 'olasılık' değil 'risk skoru' olarak sunulur."
     }
   },
-  "trained_at": "2026-12-13T16:26:43+00:00",
+  "trained_at": "2026-12-16T15:58:58+00:00",
   "feature_groups": [
     "domain"
   ],
@@ -99,9 +99,9 @@
     "n": 50,
     "flagged_high": 0,
     "flagged_rate": 0.0,
-    "flagged_suspicious_or_more": 9,
-    "suspicious_rate": 0.18,
-    "median_prob": 0.5211,
+    "flagged_suspicious_or_more": 2,
+    "suspicious_rate": 0.04,
+    "median_prob": 0.2446,
     "examples": [],
     "verdict": "OK"
   }

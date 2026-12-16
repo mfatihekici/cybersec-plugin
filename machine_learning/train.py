@@ -52,6 +52,7 @@ from machine_learning.preprocessing import (
     EXCLUDED_COLUMNS,
     decide_feature_groups,
     drop_correlated,
+    platform_domains,
     group_split,
     load_raw,
     prepare,
@@ -406,7 +407,12 @@ def write_summary_md(summary: Dict, path: Path) -> None:
              f"- Veri: {summary['data_file']}",
              f"- Satır (temizlik sonrası): {summary['prep']['n_after_cleaning']:,}",
              f"- Farklı kayıtlı alan adı: {summary['prep']['n_groups']:,}",
-             "- URL özellik grubu kararları:"] + [f"  - {r}" for r in summary["group_reasons"]] + [""]
+             "- URL özellik grubu kararları:"] + [f"  - {r}" for r in summary["group_reasons"]] + [
+             f"- URL modeli eğitiminden çıkarılan platform satırları: {summary['platform_exclusion']['rows_excluded']:,} "
+             f"(%{100 * (summary['platform_exclusion']['phishing_share_of_excluded'] or 0):.1f}'i phishing; "
+             f"kaynak: {summary['platform_exclusion']['source']}). En çok: "
+             + ", ".join(f"{k} ({v})" for k, v in list(summary['platform_exclusion']['top_domains'].items())[:8]),
+             "  - Gerekçe: bu alan adlarındaki phishing etiketi platformda barındırılan içeriğe aittir, alan adına değil.", ""]
     for tag in ("url", "page"):
         if tag not in summary["feature_sets"]:
             continue
@@ -456,6 +462,8 @@ def main() -> int:
     ap.add_argument("--models-dir", default=str(MODELS_DIR))
     ap.add_argument("--reports-dir", default=str(REPORTS_DIR))
     ap.add_argument("--skip-split-experiment", action="store_true")
+    ap.add_argument("--keep-platform-domains", action="store_true",
+                    help="Popüler platform alan adlarını URL modeli eğitiminden ÇIKARMA (önerilmez)")
     args = ap.parse_args()
     REPORTS_DIR = Path(args.reports_dir)
 
@@ -478,6 +486,20 @@ def main() -> int:
     print(f"[bölme] train={len(splits['train']):,} val={len(splits['val']):,} test={len(splits['test']):,} "
           "(alan adları kümeler arasında ortak değil)")
 
+    # URL modeli: platform alan adlarının satırları çıkarılır (bkz. platform_domains)
+    plat, plat_note = (set(), "kapalı (--keep-platform-domains)") if args.keep_platform_domains else \
+        platform_domains(ROOT.parent / "backend" / "data" / "shared_hosting.txt",
+                         ROOT.parent / "backend" / "data" / "tranco.csv")
+    plat_mask = np.isin(data.groups, list(plat)) if plat else np.zeros(len(data.y), dtype=bool)
+    url_splits = {k: v[~plat_mask[v]] for k, v in splits.items()}
+    excl = pd.Series(data.groups[plat_mask]).value_counts()
+    plat_info = {"source": plat_note, "rows_excluded": int(plat_mask.sum()),
+                 "phishing_share_of_excluded": round(float(data.y[plat_mask].mean()), 4) if plat_mask.any() else None,
+                 "top_domains": {k: int(v) for k, v in excl.head(15).items()}}
+    print(f"[platform] URL modeli eğitiminden {plat_info['rows_excluded']:,} satır çıkarıldı "
+          f"(%{100 * (plat_info['phishing_share_of_excluded'] or 0):.1f}'i phishing etiketli). Kaynak: {plat_note}")
+    print("           En çok:", dict(list(plat_info["top_domains"].items())[:8]))
+
     url_cols = url_feature_list(groups)
     sets = {"url": data.X_url[url_cols],
             "page": pd.concat([data.X_url[url_cols], data.X_page[PAGE_MODEL_FEATURES]], axis=1)}
@@ -487,19 +509,23 @@ def main() -> int:
     summary = {"trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "data_file": data_path.name, "eda": eda, "prep": data.report,
                "group_reasons": group_reasons, "feature_groups": groups,
+               "platform_exclusion": plat_info,
                "excluded_columns": EXCLUDED_COLUMNS,
                "split_sizes": {k: int(len(v)) for k, v in splits.items()}, "feature_sets": {}}
     for tag, X in sets.items():
-        out = run_feature_set(tag, X, data.y, data.groups, splits, args.fast, args.seed,
+        out = run_feature_set(tag, X, data.y, data.groups, url_splits if tag == "url" else splits,
+                              args.fast, args.seed,
                               text=np.asarray(data.groups) if tag == "url" else None)
+        out["bundle"]["platform_exclusion"] = plat_info if tag == "url" else None
         out["bundle"]["feature_groups"] = groups
         out["bundle"]["group_reasons"] = group_reasons
         joblib.dump(out["bundle"], models_dir / f"{tag}_model.joblib", compress=3)
         summary["feature_sets"][tag] = {k: v for k, v in out.items() if k not in ("bundle", "fitted")}
         if tag == "url" and not args.skip_split_experiment:
+            keep_rows = ~plat_mask
             summary["experiment_split"] = experiment_random_vs_group(
-                X.assign(**{TEXT_FEATURE: np.asarray(data.groups)})[out["bundle"]["feature_names"]],
-                data.y, data.groups,
+                X.assign(**{TEXT_FEATURE: np.asarray(data.groups)})[out["bundle"]["feature_names"]][keep_rows]
+                .reset_index(drop=True), data.y[keep_rows], data.groups[keep_rows],
                 out["fitted"][out["selected"]], args.seed)
 
     info = {tag: {"model_name": fs["selected"], "thresholds": fs["thresholds"],

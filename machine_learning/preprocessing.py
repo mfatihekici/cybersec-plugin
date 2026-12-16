@@ -208,6 +208,46 @@ def drop_correlated(X: pd.DataFrame, threshold: float = 0.95) -> Tuple[List[str]
     return keep, dropped
 
 
+def platform_domains(shared_path: Path, tranco_path: Path, top: int = 10_000) -> Tuple[set, str]:
+    """
+    URL (alan adı) modelinin eğitiminden çıkarılacak PLATFORM alan adları.
+
+    Neden? PhiUSIIL'de google.com'a ait 782 URL'nin TAMAMI phishing etiketlidir
+    (Google Forms/Sites üzerinde barındırılan sayfalar); firebaseapp.com (5.594),
+    github.io, weebly.com, wixsite.com, ipfs.io için de durum aynı. Bu etiketler
+    alan adına değil platformdaki İÇERİĞE aittir. Alan adı metnine bakan bir
+    model bunları "google.com = phishing" diye ezberler (ilk n-gram eğitiminde
+    google.com araması 0,993 risk aldı).
+
+    Kapsam: paylaşımlı barındırma listesi (backend/data/shared_hosting.txt) +
+    Tranco ilk 10.000. Yalnızca URL modeli için çıkarılır; sayfa modeli bu
+    satırlarla eğitilmeye devam eder (sayfa içeriği etiketle uyumludur).
+    """
+    out, notes = set(), []
+    if Path(shared_path).exists():
+        for line in Path(shared_path).read_text(encoding="utf-8").splitlines():
+            line = line.strip().lower()
+            if line and not line.startswith("#"):
+                from backend.feature_extractor import registered_domain_of_host
+                out.add(registered_domain_of_host(line))
+        notes.append(f"paylaşımlı barındırma listesi ({len(out)} alan adı)")
+    if Path(tranco_path).exists():
+        n = 0
+        with open(tranco_path, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                r, _, d = line.strip().partition(",")
+                if not r.isdigit():
+                    continue
+                if int(r) > top:
+                    break
+                out.add(d.lower())
+                n += 1
+        notes.append(f"Tranco ilk {n:,}")
+    else:
+        notes.append("Tranco listesi YOK (yalnızca paylaşımlı barındırma listesi kullanıldı)")
+    return out, " + ".join(notes)
+
+
 def url_feature_list(groups: List[str]) -> List[str]:
     return [f for g in FEATURE_GROUPS if g in groups for f in FEATURE_GROUPS[g]]
 

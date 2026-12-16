@@ -161,7 +161,7 @@ python -m scripts.evaluate_realworld
 
 | Özellik | Nerede | Not |
 |---|---|---|
-| **Karakter n-gram URL modeli** | `train.py` (aday model) | Alan adını 2-5 harflik parçalara böler. PhiUSIIL deneyinde ROC-AUC 0,855 (önceki 0,723). Yeniden eğitimde otomatik aday olur; seçilirse açıklamalar "alan adında 'logi' parçası" biçiminde gelir |
+| **Karakter n-gram URL modeli** | `train.py`, depodaki `url_model.joblib` | Alan adını 2-5 harflik parçalara böler. Grup bölmeli testte ROC-AUC 0,852 (elle tasarlanmış özelliklerle 0,695). Popüler platform alan adları (google.com, firebaseapp.com…) URL modeli eğitiminden çıkarılır; ayrıntı `docs/01` bölüm 1.7 |
 | **Sonradan açılan formlar / SPA** | `content.js` | Giriş modalı veya sayfa yenilenmeden değişen adres yeniden analiz edilir (sayfa başına en fazla 5 kez) |
 | **Anlık koruma** | `content.js` | Riskli sayfada parola/kart alanına tıklanınca uyarı; başka alan adına giden hassas form ilk gönderimde durdurulur, ikinci gönderimde geçer. Değerler asla okunmaz |
 | **Sağ tık → "PhishGuard AI ile bağlantıyı tara"** | `background.js`, `scan.html` | Bağlantı açılmadan yalnızca adres analiz edilir |

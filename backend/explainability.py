@@ -16,6 +16,7 @@ karar fonksiyonu) açıklar. Kalibrasyon monoton bir dönüşüm olduğundan
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -116,6 +117,8 @@ class ShapExplainer:
                 if row[i] <= 0:          # yalnızca alan adında gerçekten geçen parçalar
                     continue
                 piece = raw[len("ngram__"):].strip()
+                if len(re.sub(r"[^0-9a-z\u00c0-\uffff]", "", piece)) < 3:
+                    continue          # "u." gibi kısa/anlamsız parçalar kullanıcıya bir şey söylemez
                 items.append({"feature": "ngram:" + piece, "label": f"Alan adında '{piece}' parçası",
                               "value": 1.0, "value_text": "var", "baseline_text": "",
                               "contribution": round(c, 4),

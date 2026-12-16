@@ -198,10 +198,14 @@ def _ml_component(stage: str, features: Dict[str, float]) -> Dict:
     if model is None:
         return {"available": False}
     pred = model.predict(features)
+    score = scale_probability(pred["probability"], model.thresholds)
+    top = pred["top_features"]
+    if score < config.LEVEL_BANDS["suspicious"]:
+        # Model riski düşük bulduysa "riski artıran" satırlar yanıltıcıdır; yalnızca güven verenler
+        top = [t for t in top if t["contribution"] < 0]
     return {"available": True, "model_name": model.model_name, "feature_set": stage,
-            "probability": round(pred["probability"], 4),
-            "score": scale_probability(pred["probability"], model.thresholds),
-            "explainer": pred["explainer"], "top_features": pred["top_features"]}
+            "probability": round(pred["probability"], 4), "score": score,
+            "explainer": pred["explainer"], "top_features": top}
 
 
 def _finalize(stage: str, p, findings: List[Dict], ml: Dict, bl, t0: float,

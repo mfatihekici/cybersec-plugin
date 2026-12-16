@@ -132,3 +132,22 @@ Literatürde bu veri setiyle %99,9 doğruluk raporlanıyor; bunun büyük kısm�
 | Gerçek dünya test seti (feed + Tranco derin bağlantıları) | PhiUSIIL testi gerçek gezinmeyi temsil etmiyor (bkz. 1.3) |
 
 Bu karar zinciri raporda "yöntem" bölümünün bir parçası olarak anlatılabilir: her değişiklik ölçülen bir soruna karşılık geliyor.
+
+## 1.7 Üçüncü eğitim: karakter n-gram ve platform alan adları (v0.3)
+
+**Bulgu:** PhiUSIIL'de google.com'a ait 782 URL'nin **tamamı** phishing etiketlidir, meşru tek bir örnek yoktur. Bunlar Google Forms/Sites üzerinde barındırılan sayfalardır. Aynı durum firebaseapp.com (5.594), web.app (5.718), repl.co, ipfs.io, workers.dev, github.io, weebly, wixsite için de geçerlidir. Bu etiketler alan adına değil, platformda barındırılan **içeriğe** aittir.
+
+**Etkisi:** Alan adı metnine bakan karakter n-gram modeli bunu ezberledi. İlk n-gram eğitiminde PhiUSIIL testinde en iyi model olmasına rağmen (ROC-AUC 0,866) google.com araması, Gmail, Google Docs ve GitHub gibi adreslere 0,95-0,99 risk verdi. Sağlık kontrolü bunu yakaladı (50 meşru adresin 8'i yüksek) ve backend modeli reddederdi.
+
+**Çözüm:** URL modelinin eğitiminden paylaşımlı barındırma listesindeki ve Tranco ilk 10.000'deki alan adlarının satırları çıkarıldı (34.735 satır, %90,1'i phishing). Sayfa modeli bu satırlarla eğitilmeye devam eder; orada etiket sayfa içeriğiyle uyumludur. Canlıda bu platformlardaki phishing'i URL modeli değil, sayfa analizi ve kurallar yakalar. Örneğin `sites.google.com/view/...` URL aşamasında düşük risk alır.
+
+**Sonuç (grup bölme, platform satırları hariç test kümesi):**
+
+| URL modeli | ROC-AUC | Recall @ FPR %1 (doğrulama) | Sağlık kontrolü (50 meşru) |
+|---|---|---|---|
+| XGBoost (elle tasarlanmış alan adı özellikleri) | 0,695 | 0,241 | - |
+| **CharNgram-LR (seçilen)** | **0,852** | **0,380** | 0 yüksek, 2 şüpheli → OK |
+
+Deney 4 (aynı model): rastgele bölmede ROC-AUC 0,900, grup bölmede 0,845. Görülmemiş alan adlarında performans belirgin biçimde düşüyor; rastgele bölme sonuçları iyimser.
+
+Not: Elle tasarlanmış modellerin bu tablodaki ROC-AUC'si (0,695), önceki eğitimden (0,723) düşük. Sebep, platform satırları çıkarıldığı için test kümesinin değişmesi; iki sayı doğrudan karşılaştırılamaz.
